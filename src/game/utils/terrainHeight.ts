@@ -18,6 +18,10 @@ import {
   PATH_5_WAYPOINTS,
   PATH_6_WAYPOINTS,
   PATH_7_WAYPOINTS,
+  MAZE_CONNECT_WAYPOINTS,
+  HEDGE_MAZE_CONFIG,
+  HEDGE_MAZE_TOWER_CLEARING,
+  STEAMPUNK_ROBOT_CONFIG,
 } from '../data/paths';
 
 export interface PlateauDefinition {
@@ -58,6 +62,18 @@ export const TERRAIN_PLATEAUS: PlateauDefinition[] = [
   { x: GIANT_RIGHT_WORLD_TREE_POS.x, z: GIANT_RIGHT_WORLD_TREE_POS.z, radius: 5.5, blendRadius: 12.0, height: -1.5 },
   // 11. Magischer Baum weiter rechts im Riesenteich: Bündig und eben am Seegrund (-1.50m)
   { x: HOLLOW_TREE_POS.x, z: HOLLOW_TREE_POS.z, radius: 4.5, blendRadius: 9.8, height: -1.5 },
+  // 12. Oben offenes Hecken-Labyrinth im Großen Westen (ebenes Schauplatz-Plateau auf Waldhöhe)
+  { x: HEDGE_MAZE_CONFIG.centerPos.x, z: HEDGE_MAZE_CONFIG.centerPos.z, radius: 12.5, blendRadius: 18.0, height: 0.2 },
+  // 13. Turm-Vorplatz hinter dem Hecken-Labyrinth
+  { x: HEDGE_MAZE_TOWER_CLEARING.x, z: HEDGE_MAZE_TOWER_CLEARING.z, radius: 6.0, blendRadius: 10.0, height: 0.2 },
+  // 14. Podest für den Steampunk-Roboter weit hinter dem Turm im Nebel
+  {
+    x: STEAMPUNK_ROBOT_CONFIG.pos.x,
+    z: STEAMPUNK_ROBOT_CONFIG.pos.z,
+    radius: STEAMPUNK_ROBOT_CONFIG.pedestalRadius + 1.2,
+    blendRadius: STEAMPUNK_ROBOT_CONFIG.pedestalRadius + 3.6,
+    height: 0.2,
+  },
 ];
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -110,6 +126,56 @@ function getPathInterpolatedHeight(
   const pathH = smoothstep(0.12, 0.95, bestProgress) * targetHeight;
   // Einflussbereich: Bis 3.5m voll, bis 7m sanfter Übergang zum Wald
   const weight = 1.0 - smoothstep(2.5, 7.5, minDist);
+
+  return { height: pathH, weight };
+}
+
+/**
+ * Ermittelt die Höhe entlang des Verbindungsweges von Weg 7 zum Hecken-Labyrinth.
+ * Garantiert ein stetiges, ebenes Gefälle von der Pforte an Weg 7 (0.40m)
+ * zum Plateau des Labyrinths (0.20m), ohne Mulden oder schwebende Kanten.
+ */
+function getMazeConnectorHeight(x: number, z: number): { height: number; weight: number } {
+  let minDist = Infinity;
+  let bestProgress = 0;
+  let totalLength = 0;
+  const waypoints = MAZE_CONNECT_WAYPOINTS;
+  const segLengths: number[] = [];
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const l = Math.hypot(
+      waypoints[i + 1].x - waypoints[i].x,
+      waypoints[i + 1].z - waypoints[i].z
+    );
+    segLengths.push(l);
+    totalLength += l;
+  }
+
+  let accumulated = 0;
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = waypoints[i];
+    const b = waypoints[i + 1];
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const segLen = segLengths[i];
+    if (segLen < 0.001) continue;
+
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / (segLen * segLen)));
+    const cx = a.x + t * abx;
+    const cz = a.z + t * abz;
+    const dist = Math.hypot(x - cx, z - cz);
+
+    if (dist < minDist) {
+      minDist = dist;
+      bestProgress = (accumulated + t * segLen) / totalLength;
+    }
+    accumulated += segLen;
+  }
+
+  // Gleichmäßiges sanftes Gefälle von 0.40m (Weg 7 Pforte) zu 0.20m (Labyrintheingang)
+  const pathH = 0.40 * (1.0 - bestProgress) + 0.20 * bestProgress;
+  // Einflussbereich: Voll bis 1.4m Pfadbreite, sanfter Übergang zur umgebenden Wiese bis 2.8m
+  const weight = 1.0 - smoothstep(1.4, 2.8, minDist);
 
   return { height: pathH, weight };
 }
@@ -250,6 +316,12 @@ export function getTerrainHeight(x: number, z: number): number {
     if (lumberCampWeight > 0) {
       terrainHeightResult = lumberCampHeight * lumberCampWeight + terrainHeightResult * (1.0 - lumberCampWeight);
     }
+  }
+
+  // 7. Verbindungsweg von Weg 7 zum Hecken-Labyrinth: Sanftes, ebenes Gefälle von 0.40m auf 0.20m
+  const mazeConn = getMazeConnectorHeight(x, z);
+  if (mazeConn.weight > 0) {
+    terrainHeightResult = mazeConn.height * mazeConn.weight + terrainHeightResult * (1.0 - mazeConn.weight);
   }
 
   return terrainHeightResult;

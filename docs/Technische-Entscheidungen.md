@@ -117,6 +117,26 @@
   - Der logische Kollisionsradius (`PATH_2_PUDDLE_POS.radius` in `paths.ts` und `CrossroadsState.ts`) stieg von `1.55 m` auf `2.33 m` (+50 %).
   - Die physische Barrierenbreite und -tiefe in `isCollidingWithBarrier` und `pushOutOfBarrier` wurde proportional von `2.6 m / 1.45 m` auf `3.9 m / 2.18 m` erweitert, sodass der gesamte Pfadquerschnitt vor dem Felsenteich nahtlos und unüberwindbar abgesichert ist.
 
+- **Optimierung der neuen 3D-Objekte im Großen Westen (`FantasyTower.ts`, `HedgeMaze.ts`):**
+  - **Asset-Optimierung (GLTF-Transform):**
+    - `fantasy tower 3d model.glb`: Bereinigt, ungenutzte Properties gepruned und Geometrien geweldet (von 4.26 MB auf 3.98 MB).
+    - `mechanical pumpkin 3d model.glb`: Bereinigt und optimiert (3.54 MB).
+    - `ceramic+steampunk+robot+3d+model.glb`: 7 ungenutzte Skelettanimationen (1544 Accessors) entfernt, da der in der Größe verdoppelte Koloss (18.8 m Gesamthöhe mit 4.4 m Podest) als reglose Monumentalstatue im Nebel thront; Duplikate entfernt (Dateigröße sank von 7.75 MB auf 6.10 MB).
+  - **Draw Call-Reduktion:**
+    - Marmorpodest des Steampunk-Roboters: Die 3 Zylinder-Teile (Plinthe, Schaft, Kapitell) wurden per `BufferGeometryUtils.mergeGeometries` zu einer einzigen Geometrie zusammengeführt (1 Draw Call statt 3).
+    - Heckenwände und weiße Steinborden (`WhiteStoneCurbs`) werden ebenfalls vollständig als Merged Geometries gerendert.
+  - **Three.js Szenengraph- & Render-Optimierung:**
+    - `matrixAutoUpdate = false` und `updateMatrix()` für alle statischen Teil-Nodes von Turm, Kürbis, Roboter, Podest, Hecken und Steinborden (verhindert aufwendige Szenengraph-Matrizentraversierung pro Frame).
+    - Explizites Frustum-Culling (`frustumCulled = true`) und Vorberechnung der Bounding-Spheres (`computeBoundingSphere()`).
+    - GPU-Shadowpass-Entlastung: Schattenwurf (`castShadow = false`) für den fernen Steampunk-Roboter und das Podest-Akzentlicht im dichten Nebel deaktiviert, was wertvolle Bandbreite im Shadow-Pass einspart.
+    - Raycasting-Entlastung: Der ferne, nicht anklickbare Roboter wird nicht in `pickableObjects` registriert.
+    - Mipmapping & Texturfilterung: Automatische Mipmap-Generierung und `LinearMipmapLinearFilter` für alle geladenen PBR-Karten.
+  - **Treppenmitte-Führung & Drosselung der Gehgeschwindigkeit:**
+    - Die Treppe des Fantasy-Turms besitzt eine strikte Korridor-Begrenzung auf die Treppenmitte (`stairsHalfWidth = 0.22 m` entlang der Mittelachse $Z = -5{,}0\text{ m}$). Abseits der Treppenmitte und an den Treppenwangen ist der Turm unbetretbar (`getHeightAt` liefert `null`, Kollisions-Wangen halten die Spielfigur zentriert).
+    - Sobald die Spielfigur die Treppe betritt (`isPlayerOnTowerStairs()`), greift `stairsSpeedMultiplier = 0.3`: Sowohl bei Tastatursteuerung (WASD / Pfeiltasten) als auch bei Auto-Walk (Click-to-Move) drosselt sich die Gehgeschwindigkeit von $6{,}5\text{ m/s}$ auf bedächtige $1{,}95\text{ m/s}$ (30 % des Normaltempos), wodurch die Treppe ehrfürchtig und stufengetreu Schritt für Schritt erklommen wird. Beim Verlassen der Treppe kehrt die normale Geschwindigkeit automatisch zurück.
+  - **Repositionierung des monumentalen Roboters (`STEAMPUNK_ROBOT_CONFIG.pos`):**
+    - Das Podest mit dem $18{,}8\text{ m}$ Koloss wurde auf `x: -70.0, z: -16.0` gesetzt ($16{,}5\text{ m}$ hinter dem Turm und weiter links, näher an der zentralen Blickachse). Dort ragt er bei Distanz $19{,}8\text{ m}$ zum Turm im $10\text{--}25\text{ m}$-Waldnebel schemenhaft und majestätisch über die Baumkronen auf und blickt direkt zum Turm (`rotationY = 0.98`).
+
 ## Offene Punkte
 
 - Hosting, Build-Basis-Pfad und Einbindung in die Website prüfen.

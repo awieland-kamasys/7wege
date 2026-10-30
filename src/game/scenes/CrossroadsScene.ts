@@ -39,9 +39,15 @@ import {
   GIANT_WORLD_TREE_POS,
   GIANT_RIGHT_WORLD_TREE_POS,
   HOLLOW_TREE_POS,
+  HEDGE_MAZE_CONFIG,
+  HEDGE_MAZE_TOWER_CLEARING,
+  MAZE_CONNECT_WAYPOINTS,
+  STEAMPUNK_ROBOT_CONFIG,
 } from '../data/paths';
 import { createClosedGate, ClosedGateEntity } from '../entities/ClosedGate';
 import { createCreatureNpc, CreatureNpcEntity } from '../entities/CreatureNpc';
+import { createHedgeMaze, HedgeMazeEntity } from '../entities/HedgeMaze';
+import { createFantasyTower, FantasyTowerEntity } from '../entities/FantasyTower';
 import { createWorldTree, WorldTreeEntity } from '../entities/WorldTree';
 import { createDevilNpc, DevilNpcEntity } from '../entities/DevilNpc';
 import { createGiantNpc, GiantNpcEntity } from '../entities/GiantNpc';
@@ -186,6 +192,8 @@ export class CrossroadsScene {
   private readonly path6Herbs: PathHerbsEntity;
   private readonly path7GateBlock: Path7GateBlockEntity;
   private readonly treasureChest: TreasureChestEntity;
+  private readonly hedgeMaze: HedgeMazeEntity;
+  private readonly fantasyTower: FantasyTowerEntity;
   private snowfallPoints: THREE.Points | null = null;
   private snowfallFlakes: Array<{
     topY: number;
@@ -209,6 +217,9 @@ export class CrossroadsScene {
   private cameraOrbitAngle = Math.atan2(START_PLAYER_POS.x, START_PLAYER_POS.z);
   private cameraPitch = 0.56;
   private cameraDistance = 11.0;
+  private mazeCameraFactor = 0.0;
+  private isPumpkinFocusActive = false;
+  private pumpkinFocusFactor = 0.0;
   private hoveredPathId: number | null = null;
   private isNpcHovered = false;
   private isGreyManHovered = false;
@@ -793,6 +804,17 @@ export class CrossroadsScene {
       gateMushroom.visible = false;
     }
 
+    // Oben offenes Hecken-Labyrinth im Großen Westen (mit Verbindungsweg von Weg 7 und Turmvorplatz)
+    this.hedgeMaze = createHedgeMaze((mesh) => {
+      this.pickableObjects.push(mesh);
+    });
+    this.scene.add(this.hedgeMaze.group);
+
+    // Fantasy-Turm (fantasy tower 3d model.glb) mit begehbarer Treppe auf dem Vorplatz hinter dem Heckenlabyrinth
+    this.fantasyTower = createFantasyTower((mesh) => {
+      this.pickableObjects.push(mesh);
+    });
+    this.scene.add(this.fantasyTower.group);
 
     // Bäume rund um die Lichtung, zwischen den 7 Wegen und entlang aller Kurven von Weg 1 bis 7
     this.buildForestRing();
@@ -1649,6 +1671,35 @@ export class CrossroadsScene {
   }
 
   /**
+   * Prüft, ob ein Punkt im Bereich des Hecken-Labyrinths, des Verbindungspfades von Weg 7
+   * oder des Turm-Vorplatzes liegt, um diesen Bereich von wilden Waldbäumen und Wiesenblumen freizuhalten.
+   */
+  private isNearMaze(x: number, z: number): boolean {
+    // 1. Turm-Vorplatz hinter dem Labyrinth
+    if (Math.hypot(x - HEDGE_MAZE_TOWER_CLEARING.x, z - HEDGE_MAZE_TOWER_CLEARING.z) < HEDGE_MAZE_TOWER_CLEARING.radius + 1.8) {
+      return true;
+    }
+    // 2. Bereich des Hecken-Labyrinths selbst
+    const mazeHalfW = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2 + 1.2;
+    const mazeHalfD = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2 + 1.2;
+    if (
+      Math.abs(x - HEDGE_MAZE_CONFIG.centerPos.x) <= mazeHalfW &&
+      Math.abs(z - HEDGE_MAZE_CONFIG.centerPos.z) <= mazeHalfD
+    ) {
+      return true;
+    }
+    // 3. Verbindungspfad von Weg 7
+    if (this.isNearCurvedCorridor(x, z, MAZE_CONNECT_WAYPOINTS, undefined, 2.2)) {
+      return true;
+    }
+    // 4. Bereich um den kolossalen Steampunk-Roboter auf seinem Marmorpodest
+    return (
+      Math.hypot(x - STEAMPUNK_ROBOT_CONFIG.pos.x, z - STEAMPUNK_ROBOT_CONFIG.pos.z) <
+      STEAMPUNK_ROBOT_CONFIG.pedestalRadius + 3.0
+    );
+  }
+
+  /**
    * Prüft strikt, ob sich eine Koordinate auf den grünen Waldboden-Flächen befindet
    * und ausreichend Abstand zu allen braunen Wegen, Plätzen, Teichen, Felsen und Bauten hält.
    */
@@ -1671,7 +1722,8 @@ export class CrossroadsScene {
       this.isNearPath4Corridor(x, z, 2.8) ||
       this.isNearPath5Corridor(x, z, 4.0) ||
       this.isNearPath6Corridor(x, z, 2.8) ||
-      this.isNearPath7Corridor(x, z, 2.8)
+      this.isNearPath7Corridor(x, z, 2.8) ||
+      this.isNearMaze(x, z)
     ) {
       return false;
     }
@@ -1734,7 +1786,8 @@ export class CrossroadsScene {
             this.isNearPath4Corridor(x, z, 3.0) ||
             this.isNearPath5Corridor(x, z, 3.0) ||
             this.isNearPath6Corridor(x, z, 3.0) ||
-            this.isNearPath7Corridor(x, z, 3.0)
+            this.isNearPath7Corridor(x, z, 3.0) ||
+            this.isNearMaze(x, z)
           ) {
             continue;
           }
@@ -2160,7 +2213,8 @@ export class CrossroadsScene {
           if (
             this.isNearPath7Corridor(tx, tz, 2.7) ||
             this.isNearPath6Corridor(tx, tz, 2.7) ||
-            this.isNearPath1Corridor(tx, tz, 2.7)
+            this.isNearPath1Corridor(tx, tz, 2.7) ||
+            this.isNearMaze(tx, tz)
           ) {
             continue;
           }
@@ -2853,10 +2907,18 @@ export class CrossroadsScene {
 
   /**
    * Ermittelt die exakte Laufhöhe der Spielfigur.
-   * Auf der Holzbrücke (Weg 3) läuft die Spielfigur oben auf den Holzbohlen (-1.50m),
-   * während der Gebirgsbach darunter durch die tiefe Rinne fließt.
+   * Auf der Holzbrücke (Weg 3) läuft die Spielfigur oben auf den Holzbohlen (-1.50m).
+   * Am Fantasy-Turm (Labyrinth-Ausgang) steigt die Spielfigur stufenweise die Steintreppe bis zur Aussichtsplattform hinauf und wieder hinab.
    */
   private getPlayerGroundHeight(x: number, z: number): number {
+    if (this.fantasyTower) {
+      const curY = this.playerGroup ? this.playerGroup.position.y : undefined;
+      const towerHeight = this.fantasyTower.getHeightAt(x, z, curY);
+      if (towerHeight !== null) {
+        return towerHeight;
+      }
+    }
+
     const dxB = x - WEIR_BRIDGE_POS.x;
     const dzB = z - WEIR_BRIDGE_POS.z;
     const cosB = Math.cos(WEIR_BRIDGE_POS.rotationY);
@@ -2915,6 +2977,33 @@ export class CrossroadsScene {
 
     this.camera.position.set(targetCamX, camHeight, targetCamZ);
     this.camera.lookAt(playerPos.x, targetY, playerPos.z);
+  }
+
+  public setPumpkinFocus(active: boolean, snap = true): void {
+    this.isPumpkinFocusActive = active;
+    if (!active) {
+      this.pumpkinFocusFactor = 0.0;
+      if (snap) {
+        // Sofortiges Zurückspringen der Kamera in den Normalmodus
+        const playerPos = this.playerGroup.position;
+        const groundY = getTerrainHeight(playerPos.x, playerPos.z);
+        const horizontalDist = Math.cos(this.cameraPitch) * this.cameraDistance;
+        const targetCamX = playerPos.x + Math.sin(this.cameraOrbitAngle) * horizontalDist;
+        const targetCamZ = playerPos.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
+        const targetCamGroundY = getTerrainHeight(targetCamX, targetCamZ);
+        const normalCamHeight = Math.max(
+          targetCamGroundY + 0.75,
+          groundY + 0.75,
+          groundY + 1.1 + Math.sin(this.cameraPitch) * this.cameraDistance
+        );
+        this.camera.position.set(targetCamX, normalCamHeight, targetCamZ);
+        this.camera.lookAt(playerPos.x, groundY + 1.1, playerPos.z);
+      }
+    }
+  }
+
+  public isPumpkinFocus(): boolean {
+    return this.isPumpkinFocusActive;
   }
 
   public setHoveredPathId(pathId: number | null): void {
@@ -3472,6 +3561,7 @@ export class CrossroadsScene {
     this.path6Herbs.update(dtSeconds, this.isHerbsHovered);
     this.path7GateBlock.update(dtSeconds, this.isPath7GateBlockHovered);
     this.treasureChest.update(dtSeconds, isChestOpen, this.isChestHovered);
+    this.fantasyTower.update(dtSeconds);
 
     // Ziel-Markierung am Boden anzeigen, solange Click-to-Move aktiv ist
     if (targetPos) {
@@ -3556,9 +3646,30 @@ export class CrossroadsScene {
       (this.scene.fog as THREE.Fog).near = THREE.MathUtils.lerp((this.scene.fog as THREE.Fog).near, targetNear, 0.06);
     }
 
+    // Prüfe, ob sich der Spieler in den engen Hecken-Gängen des Labyrinths befindet:
+    // Nur im Gang-Grid wird die Kamera sanft auf Kopfhöhe (Augenhöhe ~1.68m) fixiert,
+    // sodass der Spieler mitten in den Gängen steht. Auf dem Turm-Vorplatz und der Turm-Treppe
+    // wechselt die Kamera butterweich in die Verfolgerperspektive zurück, um die freie Aussicht zu gewähren.
+    const inMaze = this.hedgeMaze.isInMazeGrid(playerPos.x, playerPos.z);
+    this.mazeCameraFactor = THREE.MathUtils.lerp(this.mazeCameraFactor, inMaze ? 1.0 : 0.0, 0.08);
+
+    // Cineastischer Kamera-Zoom auf den Mechanischen Kürbis auf dem Turm-Thron
+    this.pumpkinFocusFactor = THREE.MathUtils.lerp(
+      this.pumpkinFocusFactor,
+      this.isPumpkinFocusActive ? 1.0 : 0.0,
+      0.06
+    );
+
     // Sanfte Verfolgerkamera mit Maus-Orbit, Neigung (Pitch) und Zoom (Distanz)
-    const targetY = groundY + 1.1;
-    const horizontalDist = Math.cos(this.cameraPitch) * this.cameraDistance;
+    const effectiveDistance = THREE.MathUtils.lerp(this.cameraDistance, 0.15, this.mazeCameraFactor);
+    const effectivePitch = THREE.MathUtils.lerp(
+      this.cameraPitch,
+      Math.max(-0.10, Math.min(0.20, this.cameraPitch)),
+      this.mazeCameraFactor
+    );
+    const targetY = THREE.MathUtils.lerp(groundY + 1.1, groundY + 1.68, this.mazeCameraFactor);
+
+    const horizontalDist = Math.cos(effectivePitch) * effectiveDistance;
     let targetCamX = playerPos.x + Math.sin(this.cameraOrbitAngle) * horizontalDist;
     let targetCamZ = playerPos.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
 
@@ -3569,24 +3680,67 @@ export class CrossroadsScene {
       targetCamZ = clamped.z;
     }
 
-    // Geländehöhe an der Kameraposition prüfen (Kamera darf niemals in den Boden einsinken!)
+    // Geländehöhe und Turmhöhe an der Kameraposition prüfen (Kamera darf niemals in den Boden oder Turm einsinken!)
     const targetCamGroundY = getTerrainHeight(targetCamX, targetCamZ);
-    const camHeight = Math.max(
-      targetCamGroundY + 0.75,
+    const towerCamH = this.fantasyTower.getHeightAt(targetCamX, targetCamZ);
+    const effectiveCamGroundY = towerCamH !== null ? Math.max(targetCamGroundY, towerCamH) : targetCamGroundY;
+    const normalCamHeight = Math.max(
+      effectiveCamGroundY + 0.75,
       groundY + 0.75,
-      targetY + Math.sin(this.cameraPitch) * this.cameraDistance
+      targetY + Math.sin(effectivePitch) * effectiveDistance
     );
+    const headCamHeight = groundY + 1.68 + Math.sin(effectivePitch) * effectiveDistance;
+    let camHeight = THREE.MathUtils.lerp(normalCamHeight, headCamHeight, this.mazeCameraFactor);
 
-    this.tempTargetCamPos.set(targetCamX, camHeight, targetCamZ);
-    this.camera.position.lerp(this.tempTargetCamPos, 0.14);
+    // Wenn der Fokus auf den Mechanischen Kürbis aktiv ist: Kamera zoomt frontal auf den Stuhl unter dem Dach
+    if (this.pumpkinFocusFactor > 0.001) {
+      const pumpkinPos = this.fantasyTower.getPumpkinWorldPos();
+      // Kamera steht exakt auf der Mittelachse Z = -5.0 (zentral durch den offenen Portalbogen, keine Säule im Weg)
+      // und ca. 2.3m vor dem Kürbis auf oberer Treppenhöhe
+      const pumpkinCamX = -53.20;
+      const pumpkinCamY = pumpkinPos.y - 0.70;
+      const pumpkinCamZ = -5.00;
 
-    // Absoluter Bodenschutz: Auch während der weichen Lerp-Bewegung immer mindestens 0.75m über dem Terrain bleiben
-    const currentCamGroundY = getTerrainHeight(this.camera.position.x, this.camera.position.z);
-    if (this.camera.position.y < currentCamGroundY + 0.75) {
-      this.camera.position.y = currentCamGroundY + 0.75;
+      targetCamX = THREE.MathUtils.lerp(targetCamX, pumpkinCamX, this.pumpkinFocusFactor);
+      camHeight = THREE.MathUtils.lerp(camHeight, pumpkinCamY, this.pumpkinFocusFactor);
+      targetCamZ = THREE.MathUtils.lerp(targetCamZ, pumpkinCamZ, this.pumpkinFocusFactor);
     }
 
-    this.camera.lookAt(playerPos.x, targetY, playerPos.z);
+    this.tempTargetCamPos.set(targetCamX, camHeight, targetCamZ);
+    this.camera.position.lerp(this.tempTargetCamPos, this.pumpkinFocusFactor > 0.1 ? 0.12 : (this.mazeCameraFactor > 0.5 ? 0.22 : 0.14));
+
+    // Absoluter Bodenschutz: Auch während der weichen Lerp-Bewegung immer mindestens 0.75m über dem Terrain/Turm bleiben (außer im Thron-Zoom)
+    if (this.pumpkinFocusFactor < 0.85) {
+      const currentCamGroundY = getTerrainHeight(this.camera.position.x, this.camera.position.z);
+      const curTowerCamH = this.fantasyTower.getHeightAt(this.camera.position.x, this.camera.position.z);
+      const curEffectiveGroundY = curTowerCamH !== null ? Math.max(currentCamGroundY, curTowerCamH) : currentCamGroundY;
+      if (this.camera.position.y < curEffectiveGroundY + 0.75) {
+        this.camera.position.y = curEffectiveGroundY + 0.75;
+      }
+    }
+
+    // Blickrichtung: Normalerweise Verfolger/Labyrinth, bei Kürbis-Fokus direkt auf das Gesicht des Mechanischen Kürbisses
+    const lookDirX = -Math.sin(this.cameraOrbitAngle);
+    const lookDirZ = -Math.cos(this.cameraOrbitAngle);
+    let effectiveLookX = THREE.MathUtils.lerp(playerPos.x, playerPos.x + lookDirX * 10.0, this.mazeCameraFactor);
+    let effectiveLookZ = THREE.MathUtils.lerp(playerPos.z, playerPos.z + lookDirZ * 10.0, this.mazeCameraFactor);
+    let effectiveLookY = THREE.MathUtils.lerp(targetY, targetY - Math.tan(effectivePitch) * 10.0, this.mazeCameraFactor);
+
+    if (this.pumpkinFocusFactor > 0.001) {
+      const pumpkinPos = this.fantasyTower.getPumpkinWorldPos();
+      effectiveLookX = THREE.MathUtils.lerp(effectiveLookX, pumpkinPos.x, this.pumpkinFocusFactor);
+      effectiveLookY = THREE.MathUtils.lerp(effectiveLookY, pumpkinPos.y - 0.10, this.pumpkinFocusFactor);
+      effectiveLookZ = THREE.MathUtils.lerp(effectiveLookZ, pumpkinPos.z, this.pumpkinFocusFactor);
+    }
+
+    this.camera.lookAt(effectiveLookX, effectiveLookY, effectiveLookZ);
+
+    // Im Labyrinth bei Kopfhöhe die eigene Spielfigur ausblenden, um freie Sicht zu haben
+    if (this.mazeCameraFactor > 0.7 && this.pumpkinFocusFactor < 0.2) {
+      this.playerGroup.visible = false;
+    } else {
+      this.playerGroup.visible = true;
+    }
 
     if (!this.isContextLost) {
       this.renderer.render(this.scene, this.camera);

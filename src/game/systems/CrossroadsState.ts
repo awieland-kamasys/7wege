@@ -54,6 +54,16 @@ import {
   GIANT_WORLD_TREE_POS,
   GIANT_RIGHT_WORLD_TREE_POS,
   HOLLOW_TREE_POS,
+  HEDGE_MAZE_CONFIG,
+  HEDGE_MAZE_GRID,
+  HEDGE_MAZE_ENTRANCE,
+  HEDGE_MAZE_EXIT,
+  HEDGE_MAZE_TOWER_CLEARING,
+  MAZE_CONNECT_WAYPOINTS,
+  MAZE_GATE_POSTS_POS,
+  MAZE_GATE_CONNECT_SEGMENTS,
+  FANTASY_TOWER_CONFIG,
+  STEAMPUNK_ROBOT_CONFIG,
 } from '../data/paths';
 
 export interface Vector2D {
@@ -67,6 +77,7 @@ export type PointOfInterest =
   | { type: 'grey_man'; name: string; label: string }
   | { type: 'nixie'; name: string; label: string }
   | { type: 'giant'; name: string; label: string }
+  | { type: 'robot'; name: string; label: string }
   | { type: 'wood_woman'; name: string; label: string }
   | { type: 'devil'; name: string; label: string }
   | { type: 'wild_hunter'; name: string; label: string }
@@ -242,6 +253,14 @@ export class CrossroadsState {
 
   public setPathBoundaryDisabled(disabled: boolean): void {
     this.pathBoundaryDisabled = disabled;
+  }
+
+  public getHedgeMazeEntrance(): Readonly<PathPoint2D> {
+    return { ...HEDGE_MAZE_ENTRANCE };
+  }
+
+  public getHedgeMazeExit(): Readonly<PathPoint2D> {
+    return { ...HEDGE_MAZE_EXIT };
   }
 
   public getPlayerPosition(): Readonly<Vector2D> {
@@ -1009,8 +1028,127 @@ export class CrossroadsState {
   }
 
   /**
-   * Prüft, ob ein Punkt auf der zentralen Kreuzung oder auf einem der 7 befestigten Waldwege liegt.
-   * Grünflächen und Wald außerhalb dieser Geometrie sind nicht begehbar.
+   * Prüft, ob ein Punkt auf dem Verbindungsweg von Weg 7 (Lupo) zum Hecken-Labyrinth
+   * oder auf der Übergangswiese zwischen Weg 7 und der Pforte liegt.
+   */
+  public isPointOnMazePath(x: number, z: number, maxDist = 2.0): boolean {
+    // 1. Großzügige Schutzzone um die Pforte (zwei Wegpfähle mit Laterne)
+    const distToGate = Math.hypot(x - MAZE_GATE_POSTS_POS.x, z - MAZE_GATE_POSTS_POS.z);
+    if (distToGate <= 3.2) {
+      return true;
+    }
+
+    // 2. Wiesen-Übergangskorridore zwischen Pforte und Weg 7 (schräg links, quer, schräg rechts)
+    for (const [a, b] of MAZE_GATE_CONNECT_SEGMENTS) {
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const lenSq = abx * abx + abz * abz;
+      if (lenSq < 1e-4) continue;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / lenSq));
+      const projX = a.x + t * abx;
+      const projZ = a.z + t * abz;
+      if (Math.hypot(x - projX, z - projZ) <= 2.2) {
+        return true;
+      }
+    }
+
+    // 3. Verbindungspfad durch den Hochwald zum Ost-Eingang des Heckenlabyrinths
+    for (let i = 0; i < MAZE_CONNECT_WAYPOINTS.length - 1; i++) {
+      const a = MAZE_CONNECT_WAYPOINTS[i];
+      const b = MAZE_CONNECT_WAYPOINTS[i + 1];
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const lenSq = abx * abx + abz * abz;
+      if (lenSq < 1e-4) continue;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / lenSq));
+      const projX = a.x + t * abx;
+      const projZ = a.z + t * abz;
+      if (Math.hypot(x - projX, z - projZ) <= maxDist) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Prüft, ob ein Punkt innerhalb eines begehbaren Ganges des Heckenlabyrinths oder auf dem Turmvorplatz liegt.
+   */
+  public isPointInHedgeMaze(x: number, z: number): boolean {
+    // 1. Turm-Vorplatz hinter dem Ausgang
+    const distTower = Math.hypot(x - HEDGE_MAZE_TOWER_CLEARING.x, z - HEDGE_MAZE_TOWER_CLEARING.z);
+    if (distTower <= HEDGE_MAZE_TOWER_CLEARING.radius + 0.3) {
+      return true;
+    }
+
+    // 2. Verbindung vom Ausgang zum Turmvorplatz
+    if (
+      x <= HEDGE_MAZE_EXIT.x &&
+      x >= HEDGE_MAZE_TOWER_CLEARING.x &&
+      Math.abs(z - HEDGE_MAZE_EXIT.z) <= HEDGE_MAZE_CONFIG.cellSize * 0.6
+    ) {
+      return true;
+    }
+
+    // 3. Begehbare Gänge des Grids
+    const halfWidth = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2;
+    const halfDepth = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2;
+    const relX = x - (HEDGE_MAZE_CONFIG.centerPos.x - halfWidth);
+    const relZ = z - (HEDGE_MAZE_CONFIG.centerPos.z - halfDepth);
+
+    const c = Math.floor(relX / HEDGE_MAZE_CONFIG.cellSize);
+    const r = Math.floor(relZ / HEDGE_MAZE_CONFIG.cellSize);
+
+    if (r >= 0 && r < HEDGE_MAZE_CONFIG.rows && c >= 0 && c < HEDGE_MAZE_CONFIG.cols) {
+      return HEDGE_MAZE_GRID[r][c] === 0;
+    }
+
+    return false;
+  }
+
+  /**
+   * Prüft, ob ein Punkt auf der Treppe des Fantasy-Turms liegt.
+   */
+  public isPointOnTowerStairs(x: number, z: number): boolean {
+    const relZ = Math.abs(z - FANTASY_TOWER_CONFIG.pos.z);
+    return (
+      relZ <= FANTASY_TOWER_CONFIG.stairsHalfWidth + 0.15 &&
+      x <= FANTASY_TOWER_CONFIG.stairsEntry.x + 0.15 &&
+      x >= FANTASY_TOWER_CONFIG.stairsStopX - 0.05
+    );
+  }
+
+  /**
+   * Prüft, ob sich die Spielfigur aktuell auf der Treppe des Fantasy-Turms befindet.
+   */
+  public isPlayerOnTowerStairs(): boolean {
+    return this.isPointOnTowerStairs(this.playerPos.x, this.playerPos.z);
+  }
+
+  /**
+   * Ermittelt den aktuellen Geschwindigkeitsmultiplikator der Spielfigur.
+   * Auf der Treppe des Fantasy-Turms darf der Spieler nur in halber Geschwindigkeit gehen (0.5).
+   */
+  public getPlayerSpeedMultiplier(): number {
+    return this.isPlayerOnTowerStairs() ? FANTASY_TOWER_CONFIG.stairsSpeedMultiplier : 1.0;
+  }
+
+  /**
+   * Prüft, ob der Spieler 3 Stufen vor dem Ende der Turmtreppe steht
+   * (Auslöser für den Kamera-Zoom auf den mechanischen Kürbis und das Dialogmenü).
+   */
+  public isPlayerAtPumpkinDialogueTrigger(): boolean {
+    const pos = this.getPlayerPosition();
+    const relZ = Math.abs(pos.z - FANTASY_TOWER_CONFIG.pos.z);
+    return (
+      relZ <= FANTASY_TOWER_CONFIG.stairsHalfWidth + 0.20 &&
+      pos.x <= FANTASY_TOWER_CONFIG.stairsStopX + 0.35 &&
+      pos.x >= FANTASY_TOWER_CONFIG.stairsStopX - 0.25
+    );
+  }
+
+  /**
+   * Prüft, ob ein Punkt auf der zentralen Kreuzung, auf einem der 7 Wege, dem Verbindungspfad
+   * oder im Hecken-Labyrinth liegt.
    */
   public isPointOnClearingOrPath(x: number, z: number): boolean {
     const eps = 1e-4;
@@ -1027,7 +1165,9 @@ export class CrossroadsState {
       this.isPointOnPath4(x, z) ||
       this.isPointOnPath5(x, z) ||
       this.isPointOnPath6(x, z) ||
-      this.isPointOnPath7(x, z)
+      this.isPointOnPath7(x, z) ||
+      this.isPointOnMazePath(x, z) ||
+      this.isPointInHedgeMaze(x, z)
     );
   }
 
@@ -1335,6 +1475,45 @@ export class CrossroadsState {
       return true;
     }
 
+    // Hecken-Labyrinth im Großen Westen: Kollision mit den Heckenwänden
+    const mazeHalfW = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2;
+    const mazeHalfD = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2;
+    if (
+      Math.abs(x - HEDGE_MAZE_CONFIG.centerPos.x) <= mazeHalfW + 0.5 &&
+      Math.abs(z - HEDGE_MAZE_CONFIG.centerPos.z) <= mazeHalfD + 0.5
+    ) {
+      const relX = x - (HEDGE_MAZE_CONFIG.centerPos.x - mazeHalfW);
+      const relZ = z - (HEDGE_MAZE_CONFIG.centerPos.z - mazeHalfD);
+      const c = Math.floor(relX / HEDGE_MAZE_CONFIG.cellSize);
+      const r = Math.floor(relZ / HEDGE_MAZE_CONFIG.cellSize);
+      if (r >= 0 && r < HEDGE_MAZE_CONFIG.rows && c >= 0 && c < HEDGE_MAZE_CONFIG.cols) {
+        if (HEDGE_MAZE_GRID[r][c] === 1) {
+          return true;
+        }
+      }
+    }
+
+    // Turm-Vorplatz hinter dem Labyrinth: Kollision mit der Heckenwand-Umrandung (22° bis 338°)
+    const dxT = x - HEDGE_MAZE_TOWER_CLEARING.x;
+    const dzT = z - HEDGE_MAZE_TOWER_CLEARING.z;
+    const distT = Math.hypot(dxT, dzT);
+    const towerR = HEDGE_MAZE_TOWER_CLEARING.radius;
+    if (Math.abs(distT - towerR) < 0.65) {
+      const angle = Math.atan2(dzT, dxT);
+      const deg = ((angle * 180) / Math.PI + 360) % 360;
+      if (deg >= 22 && deg <= 338) {
+        return true;
+      }
+    }
+
+    // Weißes Marmor-Podest mit dem Steampunk-Roboter hinter dem Turm
+    if (
+      Math.hypot(x - STEAMPUNK_ROBOT_CONFIG.pos.x, z - STEAMPUNK_ROBOT_CONFIG.pos.z) <
+      STEAMPUNK_ROBOT_CONFIG.collisionRadius - eps
+    ) {
+      return true;
+    }
+
     return false;
   }
 
@@ -1390,6 +1569,51 @@ export class CrossroadsState {
   }
 
   /**
+   * Projiziert einen Punkt auf den Verbindungspfad zwischen Weg 7 und dem Hecken-Labyrinth
+   * inklusive der Wiesen-Übergangssegmente hinüber zu Weg 7.
+   */
+  public projectOntoMazePath(x: number, z: number): Vector2D {
+    let bestPoint: Vector2D = { ...MAZE_CONNECT_WAYPOINTS[0] };
+    let bestDistSq = Infinity;
+
+    // 1. Verbindungsweg durch den Hochwald
+    for (let i = 0; i < MAZE_CONNECT_WAYPOINTS.length - 1; i++) {
+      const a = MAZE_CONNECT_WAYPOINTS[i];
+      const b = MAZE_CONNECT_WAYPOINTS[i + 1];
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const lenSq = abx * abx + abz * abz;
+      if (lenSq < 1e-4) continue;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / lenSq));
+      const projX = a.x + t * abx;
+      const projZ = a.z + t * abz;
+      const dSq = (x - projX) ** 2 + (z - projZ) ** 2;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestPoint = { x: projX, z: projZ };
+      }
+    }
+
+    // 2. Wiesen-Übergangssegmente zwischen Pforte und Weg 7
+    for (const [a, b] of MAZE_GATE_CONNECT_SEGMENTS) {
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const lenSq = abx * abx + abz * abz;
+      if (lenSq < 1e-4) continue;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / lenSq));
+      const projX = a.x + t * abx;
+      const projZ = a.z + t * abz;
+      const dSq = (x - projX) ** 2 + (z - projZ) ** 2;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestPoint = { x: projX, z: projZ };
+      }
+    }
+
+    return bestPoint;
+  }
+
+  /**
    * Projiziert einen beliebigen Punkt auf den nächstgelegenen Punkt der Kreuzung oder eines Weges.
    */
   private projectOntoWalkableSurface(
@@ -1409,10 +1633,54 @@ export class CrossroadsState {
       if (allowedPathId === null || Math.hypot(x, z) <= this.clearingRadius) {
         return { x, z };
       }
+      // Der Verbindungsweg und das Labyrinth zweigen von Weg 7 ab:
+      if (this.isPointOnMazePath(x, z) || this.isPointInHedgeMaze(x, z)) {
+        if (allowedPathId === null || allowedPathId === 7) {
+          return { x, z };
+        }
+      }
       const activePath = this.getClosestPathAt(x, z);
       if (activePath && activePath.id === allowedPathId) {
         return { x, z };
       }
+    }
+
+    // Glitch-Schutz: Befindet sich der Spieler in der Labyrinth-Zone (oder auf dem Vorplatz/Verbindungsweg),
+    // darf er bei Verlassen der Begehfläche niemals auf Weg 6 oder andere Wege teleportiert werden!
+    const playerInMazeZone =
+      this.isPointOnMazePath(this.playerPos.x, this.playerPos.z) ||
+      this.isPointInHedgeMaze(this.playerPos.x, this.playerPos.z);
+
+    if (playerInMazeZone) {
+      // 1. Am Turm-Vorplatz: Begrenze auf den kreisförmigen Vorplatz
+      const dxT = x - HEDGE_MAZE_TOWER_CLEARING.x;
+      const dzT = z - HEDGE_MAZE_TOWER_CLEARING.z;
+      const distT = Math.hypot(dxT, dzT);
+      if (distT < HEDGE_MAZE_TOWER_CLEARING.radius + 4.0) {
+        const angle = Math.atan2(dzT, dxT);
+        const maxSafeR = HEDGE_MAZE_TOWER_CLEARING.radius - 0.25;
+        const clampedR = Math.min(distT, maxSafeR);
+        return {
+          x: HEDGE_MAZE_TOWER_CLEARING.x + Math.cos(angle) * clampedR,
+          z: HEDGE_MAZE_TOWER_CLEARING.z + Math.sin(angle) * clampedR,
+        };
+      }
+
+      // 2. Im Ausgangs-Korridor zwischen Labyrinth und Turm-Vorplatz:
+      if (x <= HEDGE_MAZE_EXIT.x + 0.5 && x >= HEDGE_MAZE_TOWER_CLEARING.x) {
+        return {
+          x: Math.max(HEDGE_MAZE_TOWER_CLEARING.x, Math.min(HEDGE_MAZE_EXIT.x, x)),
+          z: HEDGE_MAZE_EXIT.z,
+        };
+      }
+
+      // 3. Im Labyrinth-Grid: Festhalten an der vorherigen gültigen Position
+      if (this.isPointInHedgeMaze(this.playerPos.x, this.playerPos.z)) {
+        return { ...this.playerPos };
+      }
+
+      // 4. Auf dem Verbindungsweg: Projiziere auf den Verbindungspfad
+      return this.projectOntoMazePath(x, z);
     }
 
     const dist = Math.hypot(x, z);
@@ -1637,6 +1905,137 @@ export class CrossroadsState {
       x: center.x + dx * scale,
       z: center.z + dz * scale,
     };
+  }
+
+  /**
+   * Schiebt die Spielfigur bei Berührung einer Heckenwand im Hecken-Labyrinth oder
+   * der Vorplatz-Umrandung aus der Hecke heraus.
+   */
+  public pushOutOfHedges(x: number, z: number, playerRadius = 0.38): Vector2D {
+    let curX = x;
+    let curZ = z;
+
+    // 1. Physische Heckenwand-Umrandung des Turm-Vorplatzes (Riegel nach Norden, Westen, Süden von 22° bis 338°)
+    const dxT = curX - HEDGE_MAZE_TOWER_CLEARING.x;
+    const dzT = curZ - HEDGE_MAZE_TOWER_CLEARING.z;
+    const distT = Math.hypot(dxT, dzT);
+    const towerR = HEDGE_MAZE_TOWER_CLEARING.radius;
+
+    if (distT < towerR + 2.5) {
+      const angle = Math.atan2(dzT, dxT);
+      const deg = ((angle * 180) / Math.PI + 360) % 360;
+      if (deg >= 22 && deg <= 338) {
+        const safeR = towerR - playerRadius - 0.15;
+        if (distT > safeR) {
+          curX = HEDGE_MAZE_TOWER_CLEARING.x + (dxT / (distT || 1)) * safeR;
+          curZ = HEDGE_MAZE_TOWER_CLEARING.z + (dzT / (distT || 1)) * safeR;
+        }
+      }
+    }
+
+    // 1b. Fantasy-Turm und Steintreppe:
+    // Der Spieler darf NUR in der Mitte der Treppe des Turms gehen.
+    // 3 Stufen vor dem Ende der Treppe (X <= stairsStopX) geht es für den Player nicht weiter.
+    const towerPosX = FANTASY_TOWER_CONFIG.pos.x;
+    const towerPosZ = FANTASY_TOWER_CONFIG.pos.z;
+    const stairsEntryX = FANTASY_TOWER_CONFIG.stairsEntry.x;
+    const stairsStopX = FANTASY_TOWER_CONFIG.stairsStopX;
+    const stairsHalfW = FANTASY_TOWER_CONFIG.stairsHalfWidth;
+    const relZStairs = Math.abs(curZ - towerPosZ);
+
+    if (curX <= stairsEntryX + 0.15 && curX >= towerPosX - 2.8) {
+      if (relZStairs <= stairsHalfW + 0.35) {
+        // Auf der Treppe: Spieler wird exakt auf der Treppenmitte gehalten
+        const maxStairZ = towerPosZ + stairsHalfW;
+        const minStairZ = towerPosZ - stairsHalfW;
+        if (curZ > maxStairZ) curZ = maxStairZ;
+        if (curZ < minStairZ) curZ = minStairZ;
+
+        // 3 Stufen vor dem Ende der Treppe ist Schluss: Kein Vorankommen nach Westen
+        if (curX < stairsStopX) {
+          curX = stairsStopX;
+        }
+      } else {
+        // Außerhalb des schmalen Treppenmittelstreifens blockiert die massive Turmmauer (Radius 2.6m)
+        const dxTower = curX - towerPosX;
+        const dzTower = curZ - towerPosZ;
+        const distToTower = Math.hypot(dxTower, dzTower);
+        const towerWallRadius = 2.55 + playerRadius;
+        if (distToTower < towerWallRadius) {
+          const pushLen = distToTower || 1;
+          curX = towerPosX + (dxTower / pushLen) * towerWallRadius;
+          curZ = towerPosZ + (dzTower / pushLen) * towerWallRadius;
+        }
+      }
+    }
+
+    // 2. Verbindungskorridor zwischen Ausgang und Turm-Vorplatz (Z-Korridor um Z = HEDGE_MAZE_EXIT.z)
+    if (curX <= HEDGE_MAZE_EXIT.x + 0.2 && curX >= HEDGE_MAZE_TOWER_CLEARING.x) {
+      const corridorHalfW = (HEDGE_MAZE_CONFIG.cellSize * 0.95) / 2 - playerRadius;
+      const minCorridorZ = HEDGE_MAZE_EXIT.z - Math.max(0.1, corridorHalfW);
+      const maxCorridorZ = HEDGE_MAZE_EXIT.z + Math.max(0.1, corridorHalfW);
+      if (curX > HEDGE_MAZE_TOWER_CLEARING.x + towerR * 0.5) {
+        if (curZ < minCorridorZ) curZ = minCorridorZ;
+        if (curZ > maxCorridorZ) curZ = maxCorridorZ;
+      }
+    }
+
+    // 3. Grid-Kollision im Labyrinth selbst
+    const halfWidth = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2;
+    const halfDepth = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2;
+    const minX = HEDGE_MAZE_CONFIG.centerPos.x - halfWidth;
+    const minZ = HEDGE_MAZE_CONFIG.centerPos.z - halfDepth;
+
+    if (
+      curX < minX - playerRadius ||
+      curX > minX + halfWidth * 2 + playerRadius ||
+      curZ < minZ - playerRadius ||
+      curZ > minZ + halfDepth * 2 + playerRadius
+    ) {
+      return { x: curX, z: curZ };
+    }
+
+    const relX = curX - minX;
+    const relZ = curZ - minZ;
+    const cCenter = Math.floor(relX / HEDGE_MAZE_CONFIG.cellSize);
+    const rCenter = Math.floor(relZ / HEDGE_MAZE_CONFIG.cellSize);
+
+    for (let r = Math.max(0, rCenter - 1); r <= Math.min(HEDGE_MAZE_CONFIG.rows - 1, rCenter + 1); r++) {
+      for (let c = Math.max(0, cCenter - 1); c <= Math.min(HEDGE_MAZE_CONFIG.cols - 1, cCenter + 1); c++) {
+        if (HEDGE_MAZE_GRID[r][c] === 1) {
+          const boxMinX = minX + c * HEDGE_MAZE_CONFIG.cellSize;
+          const boxMaxX = boxMinX + HEDGE_MAZE_CONFIG.cellSize;
+          const boxMinZ = minZ + r * HEDGE_MAZE_CONFIG.cellSize;
+          const boxMaxZ = boxMinZ + HEDGE_MAZE_CONFIG.cellSize;
+
+          const nearestX = Math.max(boxMinX, Math.min(curX, boxMaxX));
+          const nearestZ = Math.max(boxMinZ, Math.min(curZ, boxMaxZ));
+          const dx = curX - nearestX;
+          const dz = curZ - nearestZ;
+          const dist = Math.hypot(dx, dz);
+
+          if (dist < playerRadius) {
+            if (dist > 1e-4) {
+              const pushDist = playerRadius - dist;
+              curX += (dx / dist) * pushDist;
+              curZ += (dz / dist) * pushDist;
+            } else {
+              const dLeft = curX - boxMinX;
+              const dRight = boxMaxX - curX;
+              const dTop = curZ - boxMinZ;
+              const dBottom = boxMaxZ - curZ;
+              const minD = Math.min(dLeft, dRight, dTop, dBottom);
+              if (minD === dLeft) curX = boxMinX - playerRadius;
+              else if (minD === dRight) curX = boxMaxX + playerRadius;
+              else if (minD === dTop) curZ = boxMinZ - playerRadius;
+              else curZ = boxMaxZ + playerRadius;
+            }
+          }
+        }
+      }
+    }
+
+    return { x: curX, z: curZ };
   }
 
   /**
@@ -2087,11 +2486,16 @@ export class CrossroadsState {
         resolvedZ = afterMushroom.z;
       }
 
-    if (Math.abs(gateLx) < 12.0 && gateLz < 0.75 && gateLz > -4.5) {
+      if (Math.abs(gateLx) < 12.0 && gateLz < 0.75 && gateLz > -4.5) {
         const clampedLz = 0.75;
         resolvedX = CLOSED_GATE_POS.x + gateLx * gateCos + clampedLz * gateSin;
         resolvedZ = CLOSED_GATE_POS.z - gateLx * gateSin + clampedLz * gateCos;
       }
+
+      // Kollisionsauflösung für die Heckenwände im Hecken-Labyrinth
+      const afterHedges = this.pushOutOfHedges(resolvedX, resolvedZ);
+      resolvedX = afterHedges.x;
+      resolvedZ = afterHedges.z;
     }
 
     return { x: resolvedX, z: resolvedZ };
@@ -2147,10 +2551,15 @@ export class CrossroadsState {
    */
   public movePlayer(dx: number, dz: number): Readonly<Vector2D> {
     const prevDist = Math.hypot(this.playerPos.x, this.playerPos.z);
+    const inMazeZone =
+      this.isPointOnMazePath(this.playerPos.x, this.playerPos.z) ||
+      this.isPointInHedgeMaze(this.playerPos.x, this.playerPos.z);
     const currentPath =
-      prevDist > this.clearingRadius
-        ? this.getClosestPathAt(this.playerPos.x, this.playerPos.z)
-        : null;
+      inMazeZone
+        ? null
+        : prevDist > this.clearingRadius
+          ? this.getClosestPathAt(this.playerPos.x, this.playerPos.z)
+          : null;
 
     const rawX = this.playerPos.x + dx;
     const rawZ = this.playerPos.z + dz;
@@ -2418,8 +2827,10 @@ export class CrossroadsState {
       return this.getPlayerPosition();
     }
 
+    const speedMultiplier = this.getPlayerSpeedMultiplier();
+    const baseSpeed = (this.isReturningToClearing ? 13.0 : 6.5) * speedMultiplier;
     const effectiveSpeed =
-      speed !== undefined ? speed : (this.isReturningToClearing ? 13.0 : 6.5);
+      speed !== undefined ? speed * speedMultiplier : baseSpeed;
 
     let effectiveTarget = this.targetPos;
     const playerDist = Math.hypot(this.playerPos.x, this.playerPos.z);
@@ -2874,6 +3285,19 @@ export class CrossroadsState {
       return {
         type: 'hut',
         label: 'Schutzhütte aus Baumstämmen – ein sicherer Rastplatz in der Mitte der Kreuzung.',
+      };
+    }
+
+    const distToRobot = Math.hypot(
+      this.playerPos.x - STEAMPUNK_ROBOT_CONFIG.pos.x,
+      this.playerPos.z - STEAMPUNK_ROBOT_CONFIG.pos.z
+    );
+    if (distToRobot < STEAMPUNK_ROBOT_CONFIG.collisionRadius + 3.0) {
+      return {
+        type: 'robot',
+        name: 'Steampunk-Roboter',
+        label:
+          'Außerhalb der Hecke rechts neben dem Turm – ein gewaltiger, fast 19 Meter hoher Steampunk-Roboter aus weißer Keramik und Messing thront auf einem monumentalen weißen Marmor-Podest.',
       };
     }
 

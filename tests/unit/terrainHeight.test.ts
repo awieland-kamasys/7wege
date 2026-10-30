@@ -3,6 +3,7 @@ import { getTerrainHeight, TERRAIN_PLATEAUS } from '../../src/game/utils/terrain
 import {
   CAVE_ENTRANCE_POS,
   HELL_CHASM_POS,
+  MAZE_CONNECT_WAYPOINTS,
   POND_CENTER_POS,
 } from '../../src/game/data/paths';
 
@@ -43,5 +44,21 @@ describe('TerrainHeight', () => {
     expect(getTerrainHeight(16.5, 42.0)).toBeCloseTo(0.80, 1);
     // Hinterer Bereich / Zelt (z >= 45.8)
     expect(getTerrainHeight(16.5, 46.0)).toBeCloseTo(1.75, 1);
+  });
+
+  it('sollte entlang des Verbindungsweges zum Hecken-Labyrinth ein stetiges Gefälle ohne Schlaglöcher bieten', () => {
+    let prevH = Infinity;
+    for (const pt of MAZE_CONNECT_WAYPOINTS) {
+      const h = getTerrainHeight(pt.x, pt.z);
+      // Höhe muss stets im glatten Bereich zwischen 0.20m und 0.45m liegen
+      expect(h).toBeGreaterThanOrEqual(0.18);
+      expect(h).toBeLessThanOrEqual(0.45);
+      // Gleichmäßiger Abstieg (oder gleichbleibend am Plateau)
+      expect(h).toBeLessThanOrEqual(prevH + 0.05);
+      prevH = h;
+    }
+    // Am Ende (Labyrinthportal) exakt Plateauhöhe 0.20m
+    const lastPt = MAZE_CONNECT_WAYPOINTS[MAZE_CONNECT_WAYPOINTS.length - 1];
+    expect(getTerrainHeight(lastPt.x, lastPt.z)).toBeCloseTo(0.20, 2);
   });
 });

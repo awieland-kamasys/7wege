@@ -47,6 +47,7 @@ let cachedWoodGrainTexture: TexturePair | null = null;
 let cachedSnowTexture: TexturePair | null = null;
 let cachedSnowyPineFoliageTexture: TexturePair | null = null;
 let cachedFrostyBarkTexture: TexturePair | null = null;
+let cachedWhiteMarbleGravelTexture: TexturePair | null = null;
 const cachedBushFoliageTextures = new Map<string, TexturePair>();
 export type BushFlowerColor = 'none' | 'red' | 'white' | 'yellow' | 'purple';
 
@@ -399,6 +400,205 @@ export function createPathTexture(presetKey: TerrainPresetKey = DEFAULT_TERRAIN_
 
   const pair: TexturePair = { map: texture, bumpMap: bumpTexture };
   cachedPathPresets.set(presetKey, pair);
+  return clonePair(pair);
+}
+
+/**
+ * Erzeugt eine hochwertige, strahlend weiße Marmorkies-Textur:
+ * - Sehr helle Grundfläche aus feinstem Alabaster- und Carrara-Marmorsplitt (#f4f6fa)
+ * - Sanfte, edle Nuancen und Perlmuttschattierungen
+ * - Über 1400 helle Marmorkiesel und Quarzpartikel in Weiß- und Elfenbeintönen
+ * - Präzise Bump-Map für spürbare 3D-Kieselstruktur
+ * - Nahtlos kachelbar (RepeatWrapping)
+ */
+export function createWhiteMarbleGravelTexture(): {
+  map: THREE.CanvasTexture | null;
+  bumpMap: THREE.CanvasTexture | null;
+} {
+  if (cachedWhiteMarbleGravelTexture) {
+    return clonePair(cachedWhiteMarbleGravelTexture);
+  }
+  if (typeof document === 'undefined') {
+    return { map: null, bumpMap: null };
+  }
+
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { map: null, bumpMap: null };
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bumpCtx = bumpCanvas.getContext('2d');
+
+  // 1. Grundfläche: Heller, edler Marmorsplitt-Boden
+  ctx.fillStyle = '#f4f6fa';
+  ctx.fillRect(0, 0, size, size);
+
+  if (bumpCtx) {
+    bumpCtx.fillStyle = '#808080';
+    bumpCtx.fillRect(0, 0, size, size);
+  }
+
+  const rng = (seed: number) => {
+    let s = seed % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+  };
+  const random = rng(777);
+
+  // 2. Weiche Marmor- und Lichtschattierungen (feinste Nuancen für Plastizität, ohne zu verdunkeln)
+  for (let i = 0; i < 75; i++) {
+    const cx = random() * size;
+    const cy = random() * size;
+    const r = 20 + random() * 55;
+    const isLight = random() > 0.4;
+
+    const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, r);
+    if (isLight) {
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+    } else {
+      grad.addColorStop(0, 'rgba(215, 222, 233, 0.40)');
+      grad.addColorStop(1, 'rgba(215, 222, 233, 0.0)');
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ränder wrappen
+    if (cx - r < 0) {
+      ctx.beginPath();
+      ctx.arc(cx + size, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (cx + r > size) {
+      ctx.beginPath();
+      ctx.arc(cx - size, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (cy - r < 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy + size, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (cy + r > size) {
+      ctx.beginPath();
+      ctx.arc(cx, cy - size, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. Über 1400 strahlend weiße Marmorkiesel und Quarzsteinchen
+  const pebbleCount = 1400;
+  const marbleColors = [
+    '#ffffff',
+    '#ffffff',
+    '#fdfefe',
+    '#f8fafd',
+    '#f1f4f9',
+    '#e7edf6',
+    '#dde3ee',
+    '#fffefb',
+  ];
+
+  for (let i = 0; i < pebbleCount; i++) {
+    const px = random() * size;
+    const py = random() * size;
+    const pr = 1.0 + random() * 3.8;
+    const pColor = marbleColors[Math.floor(random() * marbleColors.length)];
+
+    // Zarter Schlagschatten des Kiesels
+    ctx.fillStyle = 'rgba(100, 112, 130, 0.28)';
+    ctx.beginPath();
+    ctx.arc(px + 0.7, py + 0.7, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Der weiße Kieselstein
+    ctx.fillStyle = pColor;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Feiner Glanzreflex auf der Kieseloberfläche
+    if (pr > 1.8) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.beginPath();
+      ctx.arc(px - pr * 0.25, py - pr * 0.25, pr * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Bump-Map
+    if (bumpCtx) {
+      const bGrad = bumpCtx.createRadialGradient(px - 0.4, py - 0.4, 0.1, px, py, pr);
+      bGrad.addColorStop(0, '#f0f0f0');
+      bGrad.addColorStop(0.7, '#a0a0a0');
+      bGrad.addColorStop(1, '#686868');
+      bumpCtx.fillStyle = bGrad;
+      bumpCtx.beginPath();
+      bumpCtx.arc(px, py, pr, 0, Math.PI * 2);
+      bumpCtx.fill();
+    }
+
+    // Wrap über Rand
+    const wrapX = px - pr < 0 ? px + size : px + pr > size ? px - size : null;
+    const wrapY = py - pr < 0 ? py + size : py + pr > size ? py - size : null;
+
+    if (wrapX !== null) {
+      ctx.fillStyle = 'rgba(100, 112, 130, 0.28)';
+      ctx.beginPath();
+      ctx.arc(wrapX + 0.7, py + 0.7, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pColor;
+      ctx.beginPath();
+      ctx.arc(wrapX, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (wrapY !== null) {
+      ctx.fillStyle = 'rgba(100, 112, 130, 0.28)';
+      ctx.beginPath();
+      ctx.arc(px + 0.7, wrapY + 0.7, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pColor;
+      ctx.beginPath();
+      ctx.arc(px, wrapY, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 4. Feiner weißer Quarzsand / Glimmerstaub
+  for (let i = 0; i < 450; i++) {
+    const sx = random() * size;
+    const sy = random() * size;
+    const sr = 0.6 + random() * 1.2;
+    ctx.fillStyle = random() > 0.3 ? '#ffffff' : '#e6ebf2';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+
+  let bumpTexture: THREE.CanvasTexture | null = null;
+  if (bumpCanvas) {
+    bumpTexture = new THREE.CanvasTexture(bumpCanvas);
+    bumpTexture.wrapS = THREE.RepeatWrapping;
+    bumpTexture.wrapT = THREE.RepeatWrapping;
+    bumpTexture.needsUpdate = true;
+  }
+
+  const pair: TexturePair = { map: texture, bumpMap: bumpTexture };
+  cachedWhiteMarbleGravelTexture = pair;
   return clonePair(pair);
 }
 

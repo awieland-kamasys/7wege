@@ -3,6 +3,7 @@ import {
   createGrassTexture,
   createPathTexture,
   createVeinedLavaRockTexture,
+  createWhiteMarbleGravelTexture,
 } from './GroundTextures';
 import { createTerrainSplatMap } from './TerrainSplatMap';
 import {
@@ -64,6 +65,16 @@ export function createTerrainMaterial(initialPreset: TerrainPresetKey = DEFAULT_
     lavaTex.bumpMap.wrapT = THREE.RepeatWrapping;
   }
 
+  const marbleTex = createWhiteMarbleGravelTexture();
+  if (marbleTex.map) {
+    marbleTex.map.wrapS = THREE.RepeatWrapping;
+    marbleTex.map.wrapT = THREE.RepeatWrapping;
+  }
+  if (marbleTex.bumpMap) {
+    marbleTex.bumpMap.wrapS = THREE.RepeatWrapping;
+    marbleTex.bumpMap.wrapT = THREE.RepeatWrapping;
+  }
+
   const splatMap = createTerrainSplatMap();
 
   let simpleMode = false;
@@ -72,6 +83,7 @@ export function createTerrainMaterial(initialPreset: TerrainPresetKey = DEFAULT_
     uSplatMap: { value: splatMap },
     uGrassMap: { value: grassTex.map },
     uPathMap: { value: pathTex.map },
+    uMarbleMap: { value: marbleTex.map },
     uLavaMap: { value: lavaTex.map },
     uLavaEmissive: { value: lavaTex.emissiveMap },
     uLavaPulse: { value: 1.0 },
@@ -103,6 +115,7 @@ export function createTerrainMaterial(initialPreset: TerrainPresetKey = DEFAULT_
       uniform sampler2D uSplatMap;
       uniform sampler2D uGrassMap;
       uniform sampler2D uPathMap;
+      uniform sampler2D uMarbleMap;
       uniform sampler2D uLavaMap;
       uniform sampler2D uLavaEmissive;
       uniform float uLavaPulse;
@@ -126,15 +139,20 @@ export function createTerrainMaterial(initialPreset: TerrainPresetKey = DEFAULT_
         vec4 splat = texture2D( uSplatMap, vMapUv );
         vec4 colPath = texture2D( uPathMap, vMapUv * 38.0 );
         vec4 colLava = texture2D( uLavaMap, vMapUv * 16.0 );
+        vec4 colMarble = texture2D( uMarbleMap, vMapUv * 42.0 );
 
         vec3 grassLinear = pow(colGrass.rgb, vec3(2.2));
         vec3 pathLinear = pow(colPath.rgb, vec3(2.2));
         vec3 lavaLinear = pow(colLava.rgb, vec3(2.2));
+        vec3 marbleLinear = pow(colMarble.rgb, vec3(2.2));
 
         // 1. Wiese zu Weg mit natürlichem Auslauf
         vec3 terrainDiff = mix(grassLinear, pathLinear, splat.r);
 
-        // 2. Zu tiefschwarzem Obsidianboden um den Lavasee
+        // 2. Zu strahlend weißem Marmorkies-Weg (Blau-Kanal)
+        terrainDiff = mix(terrainDiff, marbleLinear, splat.b);
+
+        // 3. Zu tiefschwarzem Obsidianboden um den Lavasee
         terrainDiff = mix(terrainDiff, lavaLinear * 0.85, splat.g);
 
         // Bei aktivem uSimpleMode stufenlos zur reinen Wiese überblenden

@@ -55,6 +55,7 @@ export class GameApp {
   private pendingTalkToMushroom: number | null = null;
   private pendingInspectGate = false;
   private pendingToggleChest = false;
+  private pumpkinDialogueTriggeredForCurrentVisit = false;
   private stepDistanceAccumulator = 1.15;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
@@ -200,6 +201,7 @@ export class GameApp {
     this.pendingTalkToMushroom = null;
     this.pendingInspectGate = false;
     this.pendingToggleChest = false;
+    this.pumpkinDialogueTriggeredForCurrentVisit = false;
   }
 
   private speakDialogueNode(node: DialogueNode): void {
@@ -213,6 +215,7 @@ export class GameApp {
     const isNixie = speakerLower.includes('nixe') || node.id.startsWith('nixie_');
     const isWoodWoman = speakerLower.includes('weibchen') || node.id.startsWith('wood_');
     const isMushroom = speakerLower.includes('pilzling') || node.id.startsWith('mushroom_');
+    const isPumpkin = speakerLower.includes('kürbis') || node.id.startsWith('pumpkin_');
 
     if (isLupo) {
       // Lupo: flink und hoch
@@ -238,6 +241,9 @@ export class GameApp {
     } else if (isMushroom) {
       // Quirlige Pilzlinge
       this.speech.speak(node.text, { rate: 1.15, pitch: 1.25 });
+    } else if (isPumpkin) {
+      // Mechanischer Kürbisfürst auf dem Stuhl unter dem Dach: tief, gemessen und sonor
+      this.speech.speak(node.text, { rate: 0.92, pitch: 0.78, gender: 'male' });
     } else {
       // Neutrale Erzählerstimme (Tore, Schilder, Felsblöcke)
       this.speech.speak(node.text, { rate: 0.96, pitch: 0.92 });
@@ -293,6 +299,8 @@ export class GameApp {
     const isCreatureDialogue = currentNode?.id.startsWith('creature_') ?? false;
     this.dialogue.closeDialogue();
     this.speech.stop();
+    // Nach Beendigung des Gesprächs springt die Kamera automatisch in den Normalmodus zurück
+    this.scene.setPumpkinFocus(false, true);
     if (isCreatureDialogue) {
       this.triggerCreatureFlee();
     }
@@ -543,9 +551,14 @@ export class GameApp {
     } else {
       this.clearDialogueAutoTimer();
       this.speech.stop();
+      // Gespräch zu Ende geführt: Kamera springt automatisch in den Normalmodus zurück
+      this.scene.setPumpkinFocus(false, true);
       if (isCreatureDialogue || action?.type === 'creature_flee') {
         this.triggerCreatureFlee();
       }
+    }
+    if (action?.type === 'close') {
+      this.scene.setPumpkinFocus(false, true);
     }
     if (action?.type === 'creature_flee') {
       this.triggerCreatureFlee();
@@ -1123,7 +1136,8 @@ export class GameApp {
   };
 
   private handleInput(dtSeconds: number): void {
-    const speed = 6.5 * dtSeconds;
+    const speedMultiplier = this.state.getPlayerSpeedMultiplier();
+    const speed = 6.5 * speedMultiplier * dtSeconds;
     let forward = 0;
     let strafe = 0;
 
@@ -1256,6 +1270,25 @@ export class GameApp {
     if (this.state.isPath7GateBlocked() && this.dialogue.isDialogueCompleted('root')) {
       this.state.unblockPath7Gate();
       this.scene.removePath7GateBlockVisual();
+    }
+
+    // Automatische Auslösung: Erreicht der Spieler 3 Stufen vor dem Treppenende des Turms den Thronbereich?
+    if (this.state.isPlayerAtPumpkinDialogueTrigger()) {
+      if (!this.dialogue.isOpen() && !this.pumpkinDialogueTriggeredForCurrentVisit) {
+        this.pumpkinDialogueTriggeredForCurrentVisit = true;
+        this.state.clearTargetPosition();
+        this.scene.setPumpkinFocus(true);
+        this.openDialogueNode('pumpkin_root');
+      }
+    } else {
+      // Sobald der Spieler den Barriere-Bereich verlässt (z. B. Treppe hinabgeht), wird der Trigger reaktiviert
+      this.pumpkinDialogueTriggeredForCurrentVisit = false;
+    }
+
+    // Sobald das Gespräch beendet ist (egal ob durch Antwortauswahl oder Abbruch),
+    // springt die Kamera garantiert automatisch in den Normalmodus zurück
+    if (!this.dialogue.isOpen() && this.scene.isPumpkinFocus()) {
+      this.scene.setPumpkinFocus(false, true);
     }
 
     const newPos = this.state.getPlayerPosition();
