@@ -219,9 +219,6 @@ export function createFantasyTower(
   let towerModel: THREE.Group | null = null;
   let pumpkinModel: THREE.Group | null = null;
   let robotModel: THREE.Group | null = null;
-  const raycaster = new THREE.Raycaster();
-  const downDir = new THREE.Vector3(0, -1, 0);
-  const rayOrigin = new THREE.Vector3();
 
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
@@ -464,7 +461,13 @@ export function createFantasyTower(
    * 3 Stufen vor dem Ende der Treppe (X <= stairsStopX) geht es für den Player nicht weiter (gibt null zurück).
    * Abseits der Treppenmitte gibt es null zurück (kein Betreten des restlichen Turms oder der Treppenränder).
    */
-  const getHeightAt = (worldX: number, worldZ: number, currentY?: number): number | null => {
+  /**
+   * Kontinuierliche, butterweiche Treppenrampe (Virtual Stair Ramp) für die Steintreppe des Fantasy-Turms.
+   * Steigt stetig und absolut jitterfrei von Osten (stairsEntry, Vorplatzhöhe) nach Westen (stairsStopX) an.
+   * Verhindert Raycasting-Zittern an Stufenkanten und unruhige Kamerasprünge beim Treppensteigen.
+   * Abseits der Treppenmitte gibt es null zurück (kein Betreten des restlichen Turms oder der Treppenränder).
+   */
+  const getHeightAt = (worldX: number, worldZ: number, _currentY?: number): number | null => {
     // 1. Strikte Treppenbegrenzung: Spieler darf NUR auf der Mitte der Treppe gehen
     const relZ = Math.abs(worldZ - towerZ);
     if (relZ > FANTASY_TOWER_CONFIG.stairsHalfWidth + 0.08) {
@@ -481,48 +484,8 @@ export function createFantasyTower(
       return null;
     }
 
-    // Wenn das 3D-Modell geladen ist: Pixelgenaues Raycasting auf Stufen
-    if (towerModel) {
-      rayOrigin.set(worldX, towerBaseY + 15.0, worldZ);
-      raycaster.set(rayOrigin, downDir);
-
-      const hits = raycaster.intersectObject(towerModel, true);
-
-      // Filtere nach oben gerichtete Trittflächen (Treppenstufen)
-      const walkHits = hits.filter((h) => {
-        if (!h.face) return false;
-        const worldNormal = h.face.normal.clone().transformDirection(h.object.matrixWorld);
-        return worldNormal.y > 0.40 && h.point.y >= towerBaseY + 0.15;
-      });
-
-      if (walkHits.length > 0) {
-        walkHits.sort((a, b) => a.point.y - b.point.y);
-
-        if (currentY !== undefined && currentY > towerBaseY + 0.3) {
-          let bestHit = walkHits[0];
-          let bestDiff = Infinity;
-
-          for (const hit of walkHits) {
-            const diff = Math.abs(hit.point.y - currentY);
-            if (hit.point.y <= currentY + 1.25 && hit.point.y >= currentY - 1.4) {
-              if (diff < bestDiff) {
-                bestDiff = diff;
-                bestHit = hit;
-              }
-            }
-          }
-
-          if (bestDiff < Infinity) {
-            return bestHit.point.y;
-          }
-        }
-
-        return walkHits[0].point.y;
-      }
-    }
-
-    // Analytischer Fallback für die Treppe (Ost-Achse):
-    // Steigt von Osten (-49.7m, Y = 0.45m) nach Westen (-53.35m, Y = 3.75m)
+    // Kontinuierliche, jitterfreie Treppenrampe:
+    // Steigt stufenlos von Osten (stairsEntry.x, Y = towerBaseY + 0.38) nach Westen (stairsStopX, Y = towerBaseY + 3.75)
     const entryX = FANTASY_TOWER_CONFIG.stairsEntry.x;
     const stopX = FANTASY_TOWER_CONFIG.stairsStopX;
     const t = (entryX - worldX) / (entryX - stopX);

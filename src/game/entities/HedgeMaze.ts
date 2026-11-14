@@ -218,23 +218,71 @@ export function createHedgeMaze(
     curbGeometries.push(rightCurbGeo);
   }
 
-  // 3e. Weiße Steinborden am Verbindungskorridor vom West-Ausgang zum Turm-Vorplatz
-  const connWestStartX = HEDGE_MAZE_EXIT.x;
-  const connWestEndX = HEDGE_MAZE_TOWER_CLEARING.x + 4.8;
+  // 3e. Beidseitige Heckenwände und weiße Steinborden am geraden Verbindungskorridor
+  // vom Labyrinth-Ausgang bis zum Vorplatz des Fantasy-Turms (doppelt so lange Allee, ca. 38m)
+  const connWestStartX = HEDGE_MAZE_EXIT.x; // -46.6
+  const connWestEndX = HEDGE_MAZE_TOWER_CLEARING.x + 5.1; // -84.4 (Eintritt in den Vorplatz)
   const connWestLen = Math.abs(connWestStartX - connWestEndX);
-  const connWestMidX = (connWestStartX + connWestEndX) / 2;
+  const numConnSegments = 20;
+  const connSegLen = connWestLen / numConnSegments;
+  const corridorWallThick = 0.95;
+  const northHedgeZ = HEDGE_MAZE_EXIT.z - pathHalfW - corridorWallThick / 2; // -6.245
+  const southHedgeZ = HEDGE_MAZE_EXIT.z + pathHalfW + corridorWallThick / 2; // -3.755
 
-  // Linke Borde (Norden, Z = -5.0 - pathHalfW)
-  const lWy = getTerrainHeight(connWestMidX, HEDGE_MAZE_EXIT.z - pathHalfW);
-  const westLeftCurb = new THREE.BoxGeometry(connWestLen * 1.02, curbHeight, curbWidth);
-  westLeftCurb.translate(connWestMidX, lWy + 0.02, HEDGE_MAZE_EXIT.z - pathHalfW);
-  curbGeometries.push(westLeftCurb);
+  for (let i = 0; i < numConnSegments; i++) {
+    const segMidX = connWestStartX - (i + 0.5) * connSegLen;
 
-  // Rechte Borde (Süden, Z = -5.0 + pathHalfW)
-  const rWy = getTerrainHeight(connWestMidX, HEDGE_MAZE_EXIT.z + pathHalfW);
-  const westRightCurb = new THREE.BoxGeometry(connWestLen * 1.02, curbHeight, curbWidth);
-  westRightCurb.translate(connWestMidX, rWy + 0.02, HEDGE_MAZE_EXIT.z + pathHalfW);
-  curbGeometries.push(westRightCurb);
+    // A. Nördliche Heckenwand (rechts vom Weg)
+    const northY = getTerrainHeight(segMidX, northHedgeZ);
+    const northHedgeGeo = new THREE.BoxGeometry(connSegLen * 1.03, wallHeight, corridorWallThick, 3, 2, 3);
+    const nPosAttr = northHedgeGeo.attributes.position;
+    const halfH = wallHeight / 2;
+    for (let p = 0; p < nPosAttr.count; p++) {
+      const vx = nPosAttr.getX(p);
+      const vy = nPosAttr.getY(p);
+      const vz = nPosAttr.getZ(p);
+      if (vy > halfH - 0.05) {
+        const factorX = 1 - (vx / (connSegLen / 2)) ** 2;
+        const factorZ = 1 - (vz / (corridorWallThick / 2)) ** 2;
+        const bulge = Math.max(0, factorX * factorZ) * 0.18;
+        nPosAttr.setY(p, vy + bulge);
+      }
+    }
+    northHedgeGeo.computeVertexNormals();
+    northHedgeGeo.translate(segMidX, northY + wallHeight / 2, northHedgeZ);
+    hedgeGeometries.push(northHedgeGeo);
+
+    // B. Südliche Heckenwand (links vom Weg)
+    const southY = getTerrainHeight(segMidX, southHedgeZ);
+    const southHedgeGeo = new THREE.BoxGeometry(connSegLen * 1.03, wallHeight, corridorWallThick, 3, 2, 3);
+    const sPosAttr = southHedgeGeo.attributes.position;
+    for (let p = 0; p < sPosAttr.count; p++) {
+      const vx = sPosAttr.getX(p);
+      const vy = sPosAttr.getY(p);
+      const vz = sPosAttr.getZ(p);
+      if (vy > halfH - 0.05) {
+        const factorX = 1 - (vx / (connSegLen / 2)) ** 2;
+        const factorZ = 1 - (vz / (corridorWallThick / 2)) ** 2;
+        const bulge = Math.max(0, factorX * factorZ) * 0.18;
+        sPosAttr.setY(p, vy + bulge);
+      }
+    }
+    southHedgeGeo.computeVertexNormals();
+    southHedgeGeo.translate(segMidX, southY + wallHeight / 2, southHedgeZ);
+    hedgeGeometries.push(southHedgeGeo);
+
+    // C. Linke Steinborde (Norden, Z = -5.0 - pathHalfW)
+    const lWy = getTerrainHeight(segMidX, HEDGE_MAZE_EXIT.z - pathHalfW);
+    const westLeftCurb = new THREE.BoxGeometry(connSegLen * 1.03, curbHeight, curbWidth);
+    westLeftCurb.translate(segMidX, lWy + 0.02, HEDGE_MAZE_EXIT.z - pathHalfW);
+    curbGeometries.push(westLeftCurb);
+
+    // D. Rechte Steinborde (Süden, Z = -5.0 + pathHalfW)
+    const rWy = getTerrainHeight(segMidX, HEDGE_MAZE_EXIT.z + pathHalfW);
+    const westRightCurb = new THREE.BoxGeometry(connSegLen * 1.03, curbHeight, curbWidth);
+    westRightCurb.translate(segMidX, rWy + 0.02, HEDGE_MAZE_EXIT.z + pathHalfW);
+    curbGeometries.push(westRightCurb);
+  }
 
   // 4. Mesh-Zusammenführung
   // Der weiße Marmorkies-Untergrund wird ohne schwebende Platten oder Kantenartefakte
@@ -304,10 +352,13 @@ export function createHedgeMaze(
   createPortalPillar(-26.15, HEDGE_MAZE_ENTRANCE.z - 1.25);
   createPortalPillar(-26.15, HEDGE_MAZE_ENTRANCE.z + 1.25);
 
-  // Ausgang (Westseite, Z = -5.0): Pfeiler stehen sichtbar vor der Westhecke (Außenkante X = -47.4)
-  // zum Turm-Vorplatz hin
-  createPortalPillar(-47.85, HEDGE_MAZE_EXIT.z - 1.25);
-  createPortalPillar(-47.85, HEDGE_MAZE_EXIT.z + 1.25);
+  // Ausgang Labyrinth (Westseite): Pfeiler am Beginn der Heckenallee
+  createPortalPillar(-46.85, HEDGE_MAZE_EXIT.z - 1.25);
+  createPortalPillar(-46.85, HEDGE_MAZE_EXIT.z + 1.25);
+
+  // Eintritt Turm-Vorplatz: Pfeiler am Ende der Heckenallee zum Vorplatz hin
+  createPortalPillar(HEDGE_MAZE_TOWER_CLEARING.x + 5.1, HEDGE_MAZE_EXIT.z - 1.25);
+  createPortalPillar(HEDGE_MAZE_TOWER_CLEARING.x + 5.1, HEDGE_MAZE_EXIT.z + 1.25);
 
   // 5b. Weiße Eingangspfosten am Abzweig von Weg 7 (Lupo)
   const entryWp = MAZE_CONNECT_WAYPOINTS[0];

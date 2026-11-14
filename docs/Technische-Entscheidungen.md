@@ -134,8 +134,21 @@
   - **Treppenmitte-Führung & Drosselung der Gehgeschwindigkeit:**
     - Die Treppe des Fantasy-Turms besitzt eine strikte Korridor-Begrenzung auf die Treppenmitte (`stairsHalfWidth = 0.22 m` entlang der Mittelachse $Z = -5{,}0\text{ m}$). Abseits der Treppenmitte und an den Treppenwangen ist der Turm unbetretbar (`getHeightAt` liefert `null`, Kollisions-Wangen halten die Spielfigur zentriert).
     - Sobald die Spielfigur die Treppe betritt (`isPlayerOnTowerStairs()`), greift `stairsSpeedMultiplier = 0.3`: Sowohl bei Tastatursteuerung (WASD / Pfeiltasten) als auch bei Auto-Walk (Click-to-Move) drosselt sich die Gehgeschwindigkeit von $6{,}5\text{ m/s}$ auf bedächtige $1{,}95\text{ m/s}$ (30 % des Normaltempos), wodurch die Treppe ehrfürchtig und stufengetreu Schritt für Schritt erklommen wird. Beim Verlassen der Treppe kehrt die normale Geschwindigkeit automatisch zurück.
-  - **Repositionierung des monumentalen Roboters (`STEAMPUNK_ROBOT_CONFIG.pos`):**
-    - Das Podest mit dem $18{,}8\text{ m}$ Koloss wurde auf `x: -70.0, z: -16.0` gesetzt ($16{,}5\text{ m}$ hinter dem Turm und weiter links, näher an der zentralen Blickachse). Dort ragt er bei Distanz $19{,}8\text{ m}$ zum Turm im $10\text{--}25\text{ m}$-Waldnebel schemenhaft und majestätisch über die Baumkronen auf und blickt direkt zum Turm (`rotationY = 0.98`).
+  - **Verlängerter Hecken-Weg & beidseitige Hecken-Kollision:**
+    - Der Verbindungsweg vom Labyrinth-Ausgang (`x: -46.6`) führt nun als ca. $38\text{ m}$ lange Allee (in der Länge verdoppelt) geradeaus nach Westen zum Turm-Vorplatz (`x: -89.5`).
+    - Beidseitig ist der Weg durch dichte, $2{,}3\text{ m}$ hohe Heckenwände (20 Segmente, `northHedgeZ = -6.245`, `southHedgeZ = -3.755`) und weiße Steinborde eingefasst.
+    - In `CrossroadsState.pushOutOfHedges` hält ein unüberwindbarer Kollisionskorridor die Spielfigur verlässlich zwischen den beiden Heckenwänden.
+  - **Repositionierung von Turm und monumentalem Roboter:**
+    - Der Fantasy-Turm und sein Vorplatz wurden um $36\text{ m}$ nach Westen auf `x: -89.5, z: -5.0` verlegt (vorher `-69.5`).
+    - Das Podest mit dem $18{,}8\text{ m}$ Koloss rückt synchron mit nach hinten auf `x: -106.0, z: -16.0` (Distanz zum Turm weiterhin ca. $19{,}8\text{ m}$). Dort ragt er im $10\text{--}25\text{ m}$-Waldnebel schemenhaft und majestätisch über die Baumkronen auf und blickt direkt zum Turm (`rotationY = 0.98`).
+  - **Lokale Begrenzung des Nebelwand-Kameraschutzes (`clampCameraAgainstGateBlock`):**
+    - Die Kameraschranke für die zu Spielbeginn aktive Nebelwand auf Weg 7 (`PATH_7_GATE_BLOCK_POS`, `x: -31.5, z: -29.1`) prüfte zuvor eine unendliche Halbebene, wodurch Kamerapositionen westlich von $x \le -53\text{ m}$ (entlang der neuen $38\text{ m}$ Allee und am Turm) fälschlicherweise bis zu 27 Meter nach Nordosten abgedrängt wurden.
+    - Die Funktion wurde strikt auf den lokalen Nahbereich der 18 Meter breiten Nebelwand eingegrenzt (`distToBlock < 13.0 m`, Querabstand `|dAcross| < 10.0 m` und Längsabstand `-3.5 m < dAlong < 1.2 m`). Zudem wird die Prüfung in `CrossroadsScene.update` nur aktiviert, wenn sich die Spielfigur im Umkreis von 18 m um die Weg-7-Sperre befindet. Die Kamera folgt dem Spieler nun uneingeschränkt und flüssig entlang der gesamten Allee bis zur Turmspitze.
+  - **Eliminierung des Treppenzitterns (Virtual Stair Ramp & gedämpfte LookAt-Kamera):**
+    - *Problem:* Beim Hinaufsteigen der Treppe führte das bisherige Raycasting auf das komplexe 3D-Dreiecksnetz des Turms zu abrupten Höhensprüngen an jeder einzelnen Stufenkante (diskrete 28 cm-Sprünge und Normalen-Flackern). Da `camera.lookAt()` hart und ungedämpft auf das springende Spieler-Target blickte, während die Kameraposition verzögert lerpte, zuckte der Blickwinkel der Kamera in jedem Frame hoch und runter.
+    - *Virtual Stair Ramp:* In `FantasyTower.getHeightAt` wurde das rechenintensive Mesh-Raycasting durch eine kontinuierliche, analytische Treppenrampe ersetzt, die stufenlos und jitterfrei von `stairsEntry` bis `stairsStopX` ansteigt.
+    - *Gedämpfte LookAt-Interpolation:* In `CrossroadsScene` wird der Fokuspunkt der Kamera nun über `currentLookTarget.lerp(..., 0.16)` sanft nachgezogen, statt in jedem Frame ungedämpft zu schnappen.
+    - *Sanfte Spieler-Höhenangleichung:* Die Spielfigur interpoliert vertikal mit weichem Lerp (`smoothPlayerY`), und der Kamera-Bodenschutz federt sanft ab, anstatt die Kamera hart nach oben zu teleportieren. Ergebnis: absolut ruhige, butterweiche Kamerafahrt beim Besteigen der Turmtreppe.
 
 ## Offene Punkte
 

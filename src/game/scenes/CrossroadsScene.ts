@@ -252,6 +252,8 @@ export class CrossroadsScene {
   // Wiederverwendbare Hilfsobjekte zur Vermeidung von Garbage-Collection-Rucklern im Render-Loop
   private readonly tempTargetFogColor = new THREE.Color();
   private readonly tempTargetCamPos = new THREE.Vector3();
+  private readonly currentLookTarget = new THREE.Vector3();
+  private isLookTargetInit = false;
   private cachedCanvasRect: DOMRect | null = null;
   private readonly treeInstances: ForestTreeInstance[] = [];
 
@@ -860,7 +862,9 @@ export class CrossroadsScene {
       targetY + Math.sin(this.cameraPitch) * this.cameraDistance
     );
     this.camera.position.set(initCamX, camHeight, initCamZ);
-    this.camera.lookAt(START_PLAYER_POS.x, targetY, START_PLAYER_POS.z);
+    this.currentLookTarget.set(START_PLAYER_POS.x, targetY, START_PLAYER_POS.z);
+    this.isLookTargetInit = true;
+    this.camera.lookAt(this.currentLookTarget);
 
     window.addEventListener('resize', this.onResize);
     this.startBackgroundAssetStreaming();
@@ -2934,13 +2938,24 @@ export class CrossroadsScene {
   /**
    * Hält die Kamera vor der Nebelwand auf Weg 7, solange die Wand aktiv ist.
    * Verhindert, dass die Kamera hinter die Barriere gleitet oder der Spieler verdeckt wird.
+   * Gilt strikt nur lokal im Umkreis der Nebelwand auf Weg 7 (nicht im Labyrinth, Turm oder anderen Schauplätzen).
    */
   private clampCameraAgainstGateBlock(camX: number, camZ: number): { x: number; z: number } {
+    // 1. Nur wenn die Kamera sich im Nahbereich der Nebelwand auf Weg 7 befindet (Wandbreite 18 m, Radius ca. 9 m)
+    const distToBlock = Math.hypot(camX - PATH_7_GATE_BLOCK_POS.x, camZ - PATH_7_GATE_BLOCK_POS.z);
+    if (distToBlock > 13.0) {
+      return { x: camX, z: camZ };
+    }
+
     const nx = Math.sin(PATH_7_GATE_BLOCK_POS.rotationY);
     const nz = Math.cos(PATH_7_GATE_BLOCK_POS.rotationY);
-    const dist = (camX - PATH_7_GATE_BLOCK_POS.x) * nx + (camZ - PATH_7_GATE_BLOCK_POS.z) * nz;
-    if (dist < 1.2) {
-      const correction = 1.2 - dist;
+    const dAlong = (camX - PATH_7_GATE_BLOCK_POS.x) * nx + (camZ - PATH_7_GATE_BLOCK_POS.z) * nz;
+    const dAcross = (camX - PATH_7_GATE_BLOCK_POS.x) * (-nz) + (camZ - PATH_7_GATE_BLOCK_POS.z) * nx;
+
+    // 2. Nur innerhalb der Querbreite der Wand (18 m Breite = Halbwertsbreite ~9.0 m, mit Toleranz 10.0 m)
+    // und unmittelbar hinter der Barrierefläche (-3.5 m bis 1.2 m) vor die Wand korrigieren
+    if (Math.abs(dAcross) < 10.0 && dAlong > -3.5 && dAlong < 1.2) {
+      const correction = 1.2 - dAlong;
       return {
         x: camX + nx * correction,
         z: camZ + nz * correction,
@@ -2976,7 +2991,9 @@ export class CrossroadsScene {
     );
 
     this.camera.position.set(targetCamX, camHeight, targetCamZ);
-    this.camera.lookAt(playerPos.x, targetY, playerPos.z);
+    this.currentLookTarget.set(playerPos.x, targetY, playerPos.z);
+    this.isLookTargetInit = true;
+    this.camera.lookAt(this.currentLookTarget);
   }
 
   public setPumpkinFocus(active: boolean, snap = true): void {
@@ -2997,7 +3014,9 @@ export class CrossroadsScene {
           groundY + 1.1 + Math.sin(this.cameraPitch) * this.cameraDistance
         );
         this.camera.position.set(targetCamX, normalCamHeight, targetCamZ);
-        this.camera.lookAt(playerPos.x, groundY + 1.1, playerPos.z);
+        this.currentLookTarget.set(playerPos.x, groundY + 1.1, playerPos.z);
+        this.isLookTargetInit = true;
+        this.camera.lookAt(this.currentLookTarget);
       }
     }
   }
@@ -3431,7 +3450,11 @@ export class CrossroadsScene {
     }
     this.lastPlayerPos = { x: playerPos.x, z: playerPos.z };
     const groundY = this.getPlayerGroundHeight(playerPos.x, playerPos.z);
-    this.playerGroup.position.set(playerPos.x, groundY, playerPos.z);
+    // Sanfte vertikale Interpolation, um sprunghafte Höhensprünge an Stufen oder Terrainübergängen auszuschließen
+    const curPlayerY = this.playerGroup.position.y;
+    const diffPlayerY = Math.abs(curPlayerY - groundY);
+    const smoothPlayerY = diffPlayerY > 1.2 ? groundY : THREE.MathUtils.lerp(curPlayerY, groundY, 0.35);
+    this.playerGroup.position.set(playerPos.x, smoothPlayerY, playerPos.z);
 
     // Entfernungs-Culling: Entities, die weiter als 33m entfernt sind (durch Nebel ab 22m verborgen),
     // pausieren ihre rechenintensiven Animationen, Partikel- und Skelettberechnungen.
@@ -3674,7 +3697,12 @@ export class CrossroadsScene {
     let targetCamZ = playerPos.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
 
     // Nebelwand-Kameraschutz auf Weg 7: Kamera bleibt vor der Barriere, sodass der Spieler immer im Blickfeld bleibt
-    if (this.path7GateBlock && !this.path7GateBlock.isRemoved() && !this.path7GateBlock.isDissolving()) {
+    if (
+      this.path7GateBlock &&
+      !this.path7GateBlock.isRemoved() &&
+      !this.path7GateBlock.isDissolving() &&
+      Math.hypot(playerPos.x - PATH_7_GATE_BLOCK_POS.x, playerPos.z - PATH_7_GATE_BLOCK_POS.z) < 18.0
+    ) {
       const clamped = this.clampCameraAgainstGateBlock(targetCamX, targetCamZ);
       targetCamX = clamped.x;
       targetCamZ = clamped.z;
@@ -3697,9 +3725,9 @@ export class CrossroadsScene {
       const pumpkinPos = this.fantasyTower.getPumpkinWorldPos();
       // Kamera steht exakt auf der Mittelachse Z = -5.0 (zentral durch den offenen Portalbogen, keine Säule im Weg)
       // und ca. 2.3m vor dem Kürbis auf oberer Treppenhöhe
-      const pumpkinCamX = -53.20;
+      const pumpkinCamX = pumpkinPos.x + 2.30;
       const pumpkinCamY = pumpkinPos.y - 0.70;
-      const pumpkinCamZ = -5.00;
+      const pumpkinCamZ = pumpkinPos.z;
 
       targetCamX = THREE.MathUtils.lerp(targetCamX, pumpkinCamX, this.pumpkinFocusFactor);
       camHeight = THREE.MathUtils.lerp(camHeight, pumpkinCamY, this.pumpkinFocusFactor);
@@ -3709,13 +3737,14 @@ export class CrossroadsScene {
     this.tempTargetCamPos.set(targetCamX, camHeight, targetCamZ);
     this.camera.position.lerp(this.tempTargetCamPos, this.pumpkinFocusFactor > 0.1 ? 0.12 : (this.mazeCameraFactor > 0.5 ? 0.22 : 0.14));
 
-    // Absoluter Bodenschutz: Auch während der weichen Lerp-Bewegung immer mindestens 0.75m über dem Terrain/Turm bleiben (außer im Thron-Zoom)
+    // Absoluter Bodenschutz: Weich nach oben abfedern, falls die Kamera zu tief sinkt (kein hartes Überschreiben)
     if (this.pumpkinFocusFactor < 0.85) {
       const currentCamGroundY = getTerrainHeight(this.camera.position.x, this.camera.position.z);
       const curTowerCamH = this.fantasyTower.getHeightAt(this.camera.position.x, this.camera.position.z);
       const curEffectiveGroundY = curTowerCamH !== null ? Math.max(currentCamGroundY, curTowerCamH) : currentCamGroundY;
-      if (this.camera.position.y < curEffectiveGroundY + 0.75) {
-        this.camera.position.y = curEffectiveGroundY + 0.75;
+      const minCamY = curEffectiveGroundY + 0.75;
+      if (this.camera.position.y < minCamY) {
+        this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, minCamY, 0.25);
       }
     }
 
@@ -3733,7 +3762,18 @@ export class CrossroadsScene {
       effectiveLookZ = THREE.MathUtils.lerp(effectiveLookZ, pumpkinPos.z, this.pumpkinFocusFactor);
     }
 
-    this.camera.lookAt(effectiveLookX, effectiveLookY, effectiveLookZ);
+    // Gedämpfte Blickpunkt-Interpolation: Eliminiert Mikrovibrationen und Zittereffekte auf Treppen vollständig
+    if (!this.isLookTargetInit) {
+      this.currentLookTarget.set(effectiveLookX, effectiveLookY, effectiveLookZ);
+      this.isLookTargetInit = true;
+    } else {
+      const lookLerpSpeed = this.pumpkinFocusFactor > 0.1 ? 0.12 : (this.mazeCameraFactor > 0.5 ? 0.22 : 0.16);
+      this.currentLookTarget.x = THREE.MathUtils.lerp(this.currentLookTarget.x, effectiveLookX, lookLerpSpeed);
+      this.currentLookTarget.y = THREE.MathUtils.lerp(this.currentLookTarget.y, effectiveLookY, lookLerpSpeed);
+      this.currentLookTarget.z = THREE.MathUtils.lerp(this.currentLookTarget.z, effectiveLookZ, lookLerpSpeed);
+    }
+
+    this.camera.lookAt(this.currentLookTarget);
 
     // Im Labyrinth bei Kopfhöhe die eigene Spielfigur ausblenden, um freie Sicht zu haben
     if (this.mazeCameraFactor > 0.7 && this.pumpkinFocusFactor < 0.2) {

@@ -1969,15 +1969,15 @@ export class CrossroadsState {
       }
     }
 
-    // 2. Verbindungskorridor zwischen Ausgang und Turm-Vorplatz (Z-Korridor um Z = HEDGE_MAZE_EXIT.z)
-    if (curX <= HEDGE_MAZE_EXIT.x + 0.2 && curX >= HEDGE_MAZE_TOWER_CLEARING.x) {
+    // 2. Beidseitige Hecken-Begrenzung des geraden Verbindungswegs zwischen Labyrinth-Ausgang und Turm-Vorplatz
+    const corridorExitX = HEDGE_MAZE_EXIT.x + 0.2;
+    const corridorClearingEntryX = HEDGE_MAZE_TOWER_CLEARING.x + towerR * 0.90;
+    if (curX <= corridorExitX && curX >= corridorClearingEntryX) {
       const corridorHalfW = (HEDGE_MAZE_CONFIG.cellSize * 0.95) / 2 - playerRadius;
-      const minCorridorZ = HEDGE_MAZE_EXIT.z - Math.max(0.1, corridorHalfW);
-      const maxCorridorZ = HEDGE_MAZE_EXIT.z + Math.max(0.1, corridorHalfW);
-      if (curX > HEDGE_MAZE_TOWER_CLEARING.x + towerR * 0.5) {
-        if (curZ < minCorridorZ) curZ = minCorridorZ;
-        if (curZ > maxCorridorZ) curZ = maxCorridorZ;
-      }
+      const minCorridorZ = HEDGE_MAZE_EXIT.z - Math.max(0.2, corridorHalfW);
+      const maxCorridorZ = HEDGE_MAZE_EXIT.z + Math.max(0.2, corridorHalfW);
+      if (curZ < minCorridorZ) curZ = minCorridorZ;
+      if (curZ > maxCorridorZ) curZ = maxCorridorZ;
     }
 
     // 3. Grid-Kollision im Labyrinth selbst

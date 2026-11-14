@@ -670,29 +670,29 @@ export const HEDGE_MAZE_EXIT: PathPoint2D = {
 };
 
 /**
- * Vorplatz hinter dem Labyrinth-Ausgang für den Fantasy-Turm:
+ * Vorplatz hinter dem doppelt so langen geraden Hecken-Allee-Weg für den Fantasy-Turm:
  */
 export const HEDGE_MAZE_TOWER_CLEARING = {
-  x: -53.5,
+  x: -89.5,
   z: -5.0,
   radius: 5.5,
 } as const;
 
 /**
  * Konfiguration und Positionierung des Fantasy-Turms (fantasy tower 3d model.glb)
- * auf dem Vorplatz hinter dem Hecken-Labyrinth im Großen Westen.
+ * auf dem Vorplatz hinter der verdoppelten Hecken-Allee (~38m Gesamtweg) im Großen Westen.
  */
 export const FANTASY_TOWER_CONFIG = {
   pos: {
-    x: -53.5,
+    x: -89.5,
     z: -5.0,
   },
   scale: 9.0,
   rotationY: Math.PI / 2, // 90° Drehung, sodass die breite Steintreppe nach Osten (+X) zum Labyrinth-Ausgang zeigt
   modelUrl: '/assets/models/fantasy tower 3d model.glb',
   stairsRadius: 4.5,
-  stairsEntry: { x: -49.7, z: -5.0 },
-  stairsStopX: -53.35, // 3 Stufen vor dem Ende der Treppe stoppt die Begehbarkeit für den Spieler
+  stairsEntry: { x: -85.7, z: -5.0 },
+  stairsStopX: -89.35, // 3 Stufen vor dem Ende der Treppe stoppt die Begehbarkeit für den Spieler
   stairsHalfWidth: 0.22, // Der Spieler darf nur auf der Treppenmitte (schmaler Mittelstreifen) gehen
   stairsSpeedMultiplier: 0.3, // Auf der Treppe darf der Spieler nur in noch langsamerer Geschwindigkeit (1.95 m/s) gehen
   topPlatformHeight: 8.2,
@@ -704,7 +704,7 @@ export const FANTASY_TOWER_CONFIG = {
  */
 export const PUMPKIN_THRONE_CONFIG = {
   pos: {
-    x: -55.50,
+    x: -91.50,
     z: -5.0,
   },
   heightOffset: 5.15, // Stuhl unter dem Dach (Sitzfläche bei Y = 5.15m)
@@ -716,12 +716,12 @@ export const PUMPKIN_THRONE_CONFIG = {
 /**
  * Konfiguration des kolossalen Steampunk-Roboters (ceramic+steampunk+robot+3d+model.glb),
  * der außerhalb der Hecke weit hinter dem Turm im Waldnebel auf einem mächtigen weißen Marmor-Podest thront:
- * Weiter links (näher zur Blickachse) und dafür weiter hinten (16.5m hinter dem Turm) im Waldnebel schemenhaft aufragend.
+ * Entsprechend mit dem Turm weiter nach hinten gerückt (X = -106.0) und weiter links (Z = -16.0) im Waldnebel schemenhaft aufragend.
  */
 export const STEAMPUNK_ROBOT_CONFIG = {
   pos: {
-    x: -70.0, // Weiter hinten hinter dem Turm (X = -70.0 statt -56.0)
-    z: -16.0, // Weiter links (Z = -16.0 statt -26.0)
+    x: -106.0, // Entsprechend mit dem Turm synchron nach hinten gerückt (X = -106.0)
+    z: -16.0, // Weiter links (Z = -16.0)
   },
   pedestalHeight: 4.4,
   pedestalRadius: 4.8,
