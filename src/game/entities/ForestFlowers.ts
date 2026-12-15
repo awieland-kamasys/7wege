@@ -29,14 +29,14 @@ export class FlowerMaterialCache {
   private static instance: FlowerMaterialCache;
 
   public readonly stemMat = new THREE.MeshStandardMaterial({
-    color: 0x2e6128,
-    roughness: 0.82,
+    color: 0x4c8234,
+    roughness: 0.86,
     flatShading: true,
   });
 
   public readonly leafMat = new THREE.MeshStandardMaterial({
-    color: 0x38732e,
-    roughness: 0.8,
+    color: 0x5a943d,
+    roughness: 0.84,
     flatShading: true,
   });
 
@@ -122,19 +122,8 @@ export function buildMergedFlowerClusters(spots: FlowerClusterOptions[]): THREE.
     const sScale = spot.scale ?? 1.0;
     const sRotY = spot.rotationY ?? 0;
     const type = spot.type ?? 'mixed';
-    const baseY = getTerrainHeight(sx, sz);
 
-    // Kleines Moos-/Grasbett am Boden
-    const baseGeom = new THREE.CircleGeometry(0.18 * sScale, 6);
-    tempPos.set(sx, baseY + 0.005, sz);
-    tempEuler.set(-Math.PI / 2, 0, sRotY);
-    tempQuat.setFromEuler(tempEuler);
-    tempScale.set(1, 1, 1);
-    tempMatrix.compose(tempPos, tempQuat, tempScale);
-    baseGeom.applyMatrix4(tempMatrix);
-    stemGeos.push(baseGeom);
-
-    const flowerCount = 5; // 5 dichte Einzelblumen pro Tuff
+    const flowerCount = 5; // 5 dichte Einzelblumen pro Tuff (wachsen direkt ohne dunkle Bodenplatte aus der Wiese)
     for (let i = 0; i < flowerCount; i++) {
       const chosenType: FlowerType =
         type === 'mixed' ? availableTypes[i % availableTypes.length] : type;
@@ -148,28 +137,31 @@ export function buildMergedFlowerClusters(spots: FlowerClusterOptions[]): THREE.
       const lfz = Math.cos(angle) * radius;
       const fx = sx + lfx * cosR - lfz * sinR;
       const fz = sz + lfx * sinR + lfz * cosR;
+      const flowerY = getTerrainHeight(fx, fz);
 
       const height = (0.14 + (i % 4) * 0.035) * sScale;
       const tiltX = Math.cos(angle) * 0.18 + (i % 2 === 0 ? 0.08 : -0.08);
       const tiltZ = Math.sin(angle) * 0.18 + (i % 3 === 0 ? 0.06 : -0.06);
 
-      // Stängel
+      // Stängel (2 cm tief im Boden verankert, damit am Hang nichts schwebt)
       const stemRadius = 0.007 * sScale;
-      const stemGeom = new THREE.CylinderGeometry(stemRadius * 0.7, stemRadius, height, 4);
-      tempPos.set(fx, baseY + height / 2, fz);
+      const rootEmbed = 0.025 * sScale;
+      const stemGeom = new THREE.CylinderGeometry(stemRadius * 0.7, stemRadius, height + rootEmbed, 4);
+      tempPos.set(fx, flowerY + (height - rootEmbed) / 2, fz);
       tempEuler.set(tiltX, sRotY, tiltZ);
       tempQuat.setFromEuler(tempEuler);
+      tempScale.set(1, 1, 1);
       tempMatrix.compose(tempPos, tempQuat, tempScale);
       stemGeom.applyMatrix4(tempMatrix);
       stemGeos.push(stemGeom);
 
-      // 2 kleine Blätter
+      // 2 kleine, frische grüne Blätter am Fuß
       for (let l = 0; l < 2; l++) {
         const leafGeom = new THREE.ConeGeometry(0.02 * sScale, 0.08 * sScale, 4);
         const leafAngle = l * Math.PI + tiltX + sRotY;
         tempPos.set(
           fx + Math.sin(leafAngle) * 0.025 * sScale,
-          baseY + 0.02 * sScale,
+          flowerY + 0.015 * sScale,
           fz + Math.cos(leafAngle) * 0.025 * sScale
         );
         tempEuler.set(0.5, leafAngle, 0.4);
@@ -182,7 +174,7 @@ export function buildMergedFlowerClusters(spots: FlowerClusterOptions[]): THREE.
       // Blütenkopf an Stängelspitze
       const tipX = fx - Math.sin(tiltZ) * height;
       const tipZ = fz + Math.sin(tiltX) * height;
-      const tipY = baseY + height * Math.cos(Math.hypot(tiltX, tiltZ));
+      const tipY = flowerY + height * Math.cos(Math.hypot(tiltX, tiltZ));
 
       const fRadius = (chosenType === 'bellflower' ? 0.065 : 0.055) * sScale;
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
+import { createContactShadow } from '../utils/contactShadow';
 
 export interface GuideNpcEntity {
   group: THREE.Group;
@@ -16,6 +17,17 @@ export interface GuideNpcEntity {
 export function createGuideNpc(onMeshLoaded?: (object: THREE.Object3D) => void): GuideNpcEntity {
   const group = new THREE.Group();
   group.name = 'GuideNpc';
+
+  // Minimaler, dezenter Kernschatten eng unter Arvids Stiefeln
+  group.add(
+    createContactShadow({
+      shape: 'round',
+      width: 0.56,
+      depth: 0.48,
+      opacity: 0.40,
+      yOffset: 0.008,
+    })
+  );
 
   // Unsichtbare Hitbox für sofortige Klickbarkeit und Raycasting
   const hitboxMat = new THREE.MeshBasicMaterial({
@@ -63,9 +75,6 @@ export function createGuideNpc(onMeshLoaded?: (object: THREE.Object3D) => void):
   indicator.userData = { interactableType: 'npc' };
   group.add(indicator);
 
-  // Materialien des geladenen GLB-Modells für den Hover-Effekt sammeln
-  const modelMaterials: THREE.MeshStandardMaterial[] = [];
-
   let mixer: THREE.AnimationMixer | null = null;
   let waitAction: THREE.AnimationAction | null = null;
   let cheerAction: THREE.AnimationAction | null = null;
@@ -87,10 +96,8 @@ export function createGuideNpc(onMeshLoaded?: (object: THREE.Object3D) => void):
     }
   };
 
-  const loader = new GLTFLoader();
-  loader.load(
-    '/assets/models/stylized+dwarf+character+3d+model.glb',
-    (gltf) => {
+  loadCachedGltf('/assets/models/stylized+dwarf+character+3d+model.glb')
+    .then((gltf) => {
       const model = gltf.scene;
 
       // Skalierung: Originalmodell ist 1.00m hoch -> Skalierung auf 1.52 für stämmige Zwergen-Statur (~1.52m)
@@ -110,10 +117,9 @@ export function createGuideNpc(onMeshLoaded?: (object: THREE.Object3D) => void):
 
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const mat of mats) {
-            if (mat && 'emissive' in mat) {
+            if (mat && 'roughness' in mat) {
               const stdMat = mat as THREE.MeshStandardMaterial;
               stdMat.roughness = 0.82;
-              modelMaterials.push(stdMat);
             }
           }
           if (onMeshLoaded) {
@@ -148,12 +154,10 @@ export function createGuideNpc(onMeshLoaded?: (object: THREE.Object3D) => void):
       group.remove(fallbackGroup);
       disposeObject3D(fallbackGroup);
       group.add(model);
-    },
-    undefined,
-    (err) => {
+    })
+    .catch((err) => {
       console.warn('Waldhüter Arvid GLB konnte nicht geladen werden, nutze Platzhalter:', err);
-    }
-  );
+    });
 
   let lastTimeSeconds = 0;
 
@@ -183,16 +187,10 @@ export function createGuideNpc(onMeshLoaded?: (object: THREE.Object3D) => void):
       group.rotation.y = targetAngle;
     }
 
-    // Hervorhebung bei Mouseover / Dialogaktivität
+    // Dezente Hervorhebung nur am schwebenden Kristall (Originaltexturen der Figur bleiben unverfälscht)
     indicatorMat.emissiveIntensity = highlighted ? 1.25 : 0.6;
     const indScale = highlighted ? 1.22 : 1.0;
     indicator.scale.set(indScale, indScale, indScale);
-
-    const emissiveHex = highlighted ? 0x243b22 : 0x000000;
-    for (const mat of modelMaterials) {
-      mat.emissive.setHex(emissiveHex);
-      mat.emissiveIntensity = highlighted ? 0.35 : 0.0;
-    }
   };
 
   return { group, update, triggerCheers };

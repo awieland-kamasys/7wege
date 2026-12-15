@@ -5,6 +5,21 @@ export interface DebugLogEntry {
   stack?: string;
 }
 
+export interface StoryCheckpointInfo {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface StoryDebugSnapshot {
+  decisionCount: number;
+  hellMarkCount: number;
+  oceanSummary: string;
+  primaryArchetypeLabel: string;
+  solvedPathsLabel: string;
+  flagsSummary: string;
+}
+
 export interface DebugPanelCallbacks {
   onToggleShadows: (enabled: boolean) => void;
   isShadowsEnabled: () => boolean;
@@ -22,6 +37,11 @@ export interface DebugPanelCallbacks {
   getNixieBlendWeight?: () => number;
   onTogglePathBoundary?: () => boolean;
   isPathBoundaryDisabled?: () => boolean;
+  getStoryCheckpoints?: () => readonly StoryCheckpointInfo[];
+  onJumpToCheckpoint?: (checkpointId: string) => void;
+  getStoryDebugSnapshot?: () => StoryDebugSnapshot;
+  onOpenAnalysisFromDebug?: () => void;
+  onResetStorySave?: () => void;
   getGpuDiagnostics: () => {
     glVersion: string;
     unmaskedVendor: string;
@@ -112,7 +132,7 @@ export class DebugPanel {
   private readonly modalEl: HTMLElement;
   private readonly callbacks: DebugPanelCallbacks;
   private isOpen = false;
-  private activeTab: 'hardware' | 'troubleshoot' | 'logs' = 'hardware';
+  private activeTab: 'story' | 'hardware' | 'troubleshoot' | 'logs' = 'story';
   private unreadErrors = 0;
   private updateInterval: number | null = null;
 
@@ -214,9 +234,10 @@ export class DebugPanel {
         <button class="debug-close-btn" aria-label="Schließen">✕</button>
       </div>
       <div class="debug-tabs">
+        <button class="debug-tab ${this.activeTab === 'story' ? 'is-active' : ''}" data-tab="story">🧭 Testpunkte</button>
         <button class="debug-tab ${this.activeTab === 'hardware' ? 'is-active' : ''}" data-tab="hardware">Hardware & GPU</button>
-        <button class="debug-tab ${this.activeTab === 'troubleshoot' ? 'is-active' : ''}" data-tab="troubleshoot">Schalter & Tests</button>
-        <button class="debug-tab ${this.activeTab === 'logs' ? 'is-active' : ''}" data-tab="logs">Fehler-Log (${globalLogs.length})</button>
+        <button class="debug-tab ${this.activeTab === 'troubleshoot' ? 'is-active' : ''}" data-tab="troubleshoot">Schalter</button>
+        <button class="debug-tab ${this.activeTab === 'logs' ? 'is-active' : ''}" data-tab="logs">Logs (${globalLogs.length})</button>
       </div>
       <div class="debug-content" id="debug-tab-content"></div>
     `;
@@ -231,7 +252,7 @@ export class DebugPanel {
     tabButtons.forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const tab = btn.dataset.tab as 'hardware' | 'troubleshoot' | 'logs';
+        const tab = btn.dataset.tab as 'story' | 'hardware' | 'troubleshoot' | 'logs';
         if (tab) {
           this.activeTab = tab;
           tabButtons.forEach((b) => b.classList.remove('is-active'));
@@ -245,13 +266,89 @@ export class DebugPanel {
   }
 
   private renderCurrentTab(): void {
-    if (this.activeTab === 'hardware') {
+    if (this.activeTab === 'story') {
+      this.renderStoryTab();
+    } else if (this.activeTab === 'hardware') {
       this.renderHardwareTab();
     } else if (this.activeTab === 'troubleshoot') {
       this.renderTroubleshootTab();
     } else if (this.activeTab === 'logs') {
       this.renderLogsTab();
     }
+  }
+
+  private renderStoryTab(): void {
+    const content = this.modalEl.querySelector('#debug-tab-content');
+    if (!content) return;
+
+    const snap = this.callbacks.getStoryDebugSnapshot?.();
+    const checkpoints = this.callbacks.getStoryCheckpoints?.() ?? [];
+
+    const checkpointButtons = checkpoints
+      .map(
+        (cp) => `
+          <button type="button" class="debug-checkpoint-btn" data-checkpoint="${cp.id}">
+            <span class="debug-cp-label">${cp.label}</span>
+            <span class="debug-cp-desc">${cp.description}</span>
+          </button>
+        `
+      )
+      .join('');
+
+    content.innerHTML = `
+      <div class="debug-section">
+        <div class="debug-section-title">🧠 Live Story- & OCEAN-Zustand</div>
+        <div class="debug-grid">
+          <span class="debug-label">Archetyp aktuell:</span>
+          <span class="debug-val" style="color: #ffd479; font-weight: 700;">${snap?.primaryArchetypeLabel ?? '—'}</span>
+          <span class="debug-label">OCEAN (0–100):</span>
+          <span class="debug-val">${snap?.oceanSummary ?? '—'}</span>
+          <span class="debug-label">Entscheidungen:</span>
+          <span class="debug-val">${snap?.decisionCount ?? 0}</span>
+          <span class="debug-label">No-Go-Male (Entscheider):</span>
+          <span class="debug-val" style="color: ${(snap?.hellMarkCount ?? 0) > 0 ? '#ff7979' : '#8eed98'}; font-weight: 700;">${snap?.hellMarkCount ?? 0} / 2</span>
+          <span class="debug-label">Gelöste Wege:</span>
+          <span class="debug-val">${snap?.solvedPathsLabel ?? '—'}</span>
+          <span class="debug-label">Aktive Flags:</span>
+          <span class="debug-val debug-break">${snap?.flagsSummary || 'keine'}</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem; margin-top: 0.7rem; flex-wrap: wrap;">
+          <button type="button" class="debug-btn is-active" id="btn-debug-open-analysis">✨ Charakteranalyse öffnen</button>
+          <button type="button" class="debug-btn is-warning" id="btn-debug-reset-story">🗑️ Spielstand zurücksetzen</button>
+        </div>
+      </div>
+
+      <div class="debug-section">
+        <div class="debug-section-title">🚀 Story-Testpunkte (Direktsprung)</div>
+        <p class="debug-hint">Springt direkt zum jeweiligen Story-Abschnitt, setzt die nötigen Flags/Barrieren und positioniert Kamera & Spielfigur:</p>
+        <div class="debug-checkpoint-list">
+          ${checkpointButtons}
+        </div>
+      </div>
+    `;
+
+    content.querySelectorAll<HTMLButtonElement>('.debug-checkpoint-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cpId = btn.dataset.checkpoint;
+        if (cpId) {
+          this.callbacks.onJumpToCheckpoint?.(cpId);
+          this.close();
+        }
+      });
+    });
+
+    content.querySelector('#btn-debug-open-analysis')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+      this.callbacks.onOpenAnalysisFromDebug?.();
+    });
+
+    content.querySelector('#btn-debug-reset-story')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onResetStorySave?.();
+      this.renderStoryTab();
+    });
   }
 
   private renderHardwareTab(): void {

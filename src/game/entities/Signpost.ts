@@ -1,6 +1,57 @@
 import * as THREE from 'three';
 import { SEVEN_PATHS } from '../data/paths';
 import { createStoneTexture, createWoodGrainTexture } from '../textures/GroundTextures';
+import { createContactShadow } from '../utils/contactShadow';
+
+const SIGN_LABELS_BY_PATH_ID: Record<number, string> = {
+  1: 'Schneemine',
+  2: 'Nixenteich',
+  3: 'Riesenfluß',
+  4: 'Holzlager',
+  5: 'Feuersenke',
+  6: 'Burgruine',
+  7: 'Heimweg',
+};
+
+/**
+ * Erzeugt eine dezente, transparente Beschriftungstextur für ein Wegweiser-Schild.
+ */
+function createSignLabelTexture(label: string): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return null;
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Dezente, gut lesbare Wanderweg-Beschriftung in gedämpftem Pergament-Ton
+  ctx.font = '600 50px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Feiner dunkler Schatten für klaren Kontrast auf allen Schildfarben
+  ctx.shadowColor = 'rgba(18, 12, 8, 0.78)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetX = 1;
+  ctx.shadowOffsetY = 2;
+
+  ctx.fillStyle = 'rgba(250, 244, 230, 0.96)';
+  ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 48);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 export interface SignpostEntity {
   group: THREE.Group;
@@ -19,6 +70,17 @@ export function createSignpost(): SignpostEntity {
   const group = new THREE.Group();
   group.name = 'Signpost';
 
+  // Minimaler, eng anliegender Kernschatten direkt um den Steinsockel des Wegweisers
+  group.add(
+    createContactShadow({
+      shape: 'round',
+      width: 1.30,
+      depth: 1.30,
+      opacity: 0.42,
+      yOffset: 0.008,
+    })
+  );
+
   // Detailreiche Holzmaserung für den Holzpfosten / Stamm des Wegweisers
   const woodGrainTex = createWoodGrainTexture();
   if (woodGrainTex.map) {
@@ -29,16 +91,17 @@ export function createSignpost(): SignpostEntity {
   }
 
   const postMaterial = new THREE.MeshStandardMaterial({
-    color: 0x6e482b,
+    color: 0xe8d2b8,
     map: woodGrainTex.map ?? undefined,
     bumpMap: woodGrainTex.bumpMap ?? undefined,
-    bumpScale: 0.08,
-    roughness: 0.85,
+    bumpScale: 0.045,
+    roughness: 0.86,
   });
 
   const stoneTex = createStoneTexture();
   if (stoneTex.map) {
     stoneTex.map.repeat.set(1.5, 1.0);
+    stoneTex.map.colorSpace = THREE.SRGBColorSpace;
   }
   if (stoneTex.bumpMap) {
     stoneTex.bumpMap.repeat.set(1.5, 1.0);
@@ -46,11 +109,11 @@ export function createSignpost(): SignpostEntity {
 
   // Steinernes Fundament mit authentischer Steintextur und Relief-Bump-Map
   const baseMaterial = new THREE.MeshStandardMaterial({
-    color: 0x767a78,
+    color: 0xa8aca6,
     map: stoneTex.map ?? undefined,
     bumpMap: stoneTex.bumpMap ?? undefined,
-    bumpScale: 0.08,
-    roughness: 0.92,
+    bumpScale: 0.065,
+    roughness: 0.90,
     flatShading: true,
     emissive: new THREE.Color(0x000000),
     emissiveIntensity: 0.0,
@@ -79,12 +142,12 @@ export function createSignpost(): SignpostEntity {
 
   // Spitze oben auf dem Pfosten (interaktiver magischer Auslöser für alle Wegsperren)
   const capMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8a5a36,
+    color: 0xf4dec0,
     map: woodGrainTex.map ?? undefined,
     bumpMap: woodGrainTex.bumpMap ?? undefined,
-    bumpScale: 0.08,
-    roughness: 0.65,
-    metalness: 0.12,
+    bumpScale: 0.045,
+    roughness: 0.72,
+    metalness: 0.08,
     emissive: 0x000000,
     emissiveIntensity: 0.0,
   });
@@ -177,7 +240,8 @@ export function createSignpost(): SignpostEntity {
     }
   };
 
-  const signMaterials = new Map<number, THREE.MeshLambertMaterial>();
+  const signMaterials = new Map<number, { mat: THREE.MeshStandardMaterial; baseColorHex: number }>();
+  const labelGeometry = new THREE.PlaneGeometry(0.88, 0.2);
 
   // Sieben Schilder gestaffelt am Pfosten, jeweils in Richtung ihres Weges gedreht
   SEVEN_PATHS.forEach((path, index) => {
@@ -188,11 +252,15 @@ export function createSignpost(): SignpostEntity {
     // Drehung passend zur Wegrichtung (0 Rad = Norden / -Z)
     signPivot.rotation.y = -path.angleRad + Math.PI / 2;
 
-    const mat = new THREE.MeshLambertMaterial({
+    // Sanftes MeshStandardMaterial mit leichter Eigenaufhellung, damit Schilder auch auf der Schattenseite klar bleiben
+    const mat = new THREE.MeshStandardMaterial({
       color: path.colorHex,
-      emissive: 0x000000,
+      roughness: 0.78,
+      metalness: 0.02,
+      emissive: new THREE.Color(path.colorHex),
+      emissiveIntensity: 0.16,
     });
-    signMaterials.set(path.id, mat);
+    signMaterials.set(path.id, { mat, baseColorHex: path.colorHex });
 
     // Deutlich höheres Holzschild (0.24m statt 0.16m)
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.24, 0.065), mat);
@@ -200,6 +268,32 @@ export function createSignpost(): SignpostEntity {
     board.castShadow = true;
     board.userData = { interactableType: 'sign', pathId: path.id };
     signPivot.add(board);
+
+    // Klare einwortige Beschriftung auf Vorder- und Rückseite des Schildes (auch im Gegenlicht gut lesbar)
+    const labelText = SIGN_LABELS_BY_PATH_ID[path.id];
+    const labelTexture = labelText ? createSignLabelTexture(labelText) : null;
+    if (labelTexture) {
+      const labelMat = new THREE.MeshBasicMaterial({
+        map: labelTexture,
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        fog: true,
+      });
+
+      const frontLabel = new THREE.Mesh(labelGeometry, labelMat);
+      frontLabel.position.set(0.58, 0, 0.0335);
+      frontLabel.userData = { interactableType: 'sign', pathId: path.id };
+      signPivot.add(frontLabel);
+
+      const backLabel = new THREE.Mesh(labelGeometry, labelMat);
+      backLabel.position.set(0.58, 0, -0.0335);
+      backLabel.rotation.y = Math.PI;
+      backLabel.userData = { interactableType: 'sign', pathId: path.id };
+      signPivot.add(backLabel);
+    }
 
     // Pfeilspitze passend zur vergrößerten Schildhöhe
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.26, 4), mat);
@@ -213,13 +307,16 @@ export function createSignpost(): SignpostEntity {
   });
 
   const highlightSign = (pathId: number | null, hoveredPathId: number | null = null) => {
-    signMaterials.forEach((mat, id) => {
+    signMaterials.forEach(({ mat, baseColorHex }, id) => {
       if (id === pathId) {
-        mat.emissive.setHex(0x554411);
+        mat.emissive.setHex(0x6e5818);
+        mat.emissiveIntensity = 0.72;
       } else if (id === hoveredPathId) {
-        mat.emissive.setHex(0x33290a);
+        mat.emissive.setHex(0x4a3b10);
+        mat.emissiveIntensity = 0.55;
       } else {
-        mat.emissive.setHex(0x000000);
+        mat.emissive.setHex(baseColorHex);
+        mat.emissiveIntensity = 0.16;
       }
     });
   };

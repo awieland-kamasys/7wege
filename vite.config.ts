@@ -10,5 +10,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) {
+            return 'vendor-three';
+          }
+          if (id.includes('canvasDialogues.generated')) {
+            return 'story-dialogues';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

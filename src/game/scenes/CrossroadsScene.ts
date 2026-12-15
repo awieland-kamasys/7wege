@@ -39,20 +39,15 @@ import {
   GIANT_WORLD_TREE_POS,
   GIANT_RIGHT_WORLD_TREE_POS,
   HOLLOW_TREE_POS,
-  HEDGE_MAZE_CONFIG,
-  HEDGE_MAZE_TOWER_CLEARING,
-  MAZE_CONNECT_WAYPOINTS,
-  STEAMPUNK_ROBOT_CONFIG,
 } from '../data/paths';
 import { createClosedGate, ClosedGateEntity } from '../entities/ClosedGate';
 import { createCreatureNpc, CreatureNpcEntity } from '../entities/CreatureNpc';
-import { createHedgeMaze, HedgeMazeEntity } from '../entities/HedgeMaze';
-import { createFantasyTower, FantasyTowerEntity } from '../entities/FantasyTower';
 import { createWorldTree, WorldTreeEntity } from '../entities/WorldTree';
 import { createDevilNpc, DevilNpcEntity } from '../entities/DevilNpc';
 import { createGiantNpc, GiantNpcEntity } from '../entities/GiantNpc';
 import { createGreyManNpc, GreyManNpcEntity } from '../entities/GreyManNpc';
 import { createGuideNpc, GuideNpcEntity } from '../entities/GuideNpc';
+import { createPlayerCharacter, PlayerCharacterEntity } from '../entities/PlayerCharacter';
 import { createHellChasm, HellChasmEntity } from '../entities/HellChasm';
 import { createHuntingLodge, HuntingLodgeEntity } from '../entities/HuntingLodge';
 import { createLogCabin } from '../entities/LogCabin';
@@ -61,6 +56,7 @@ import { createMountainCave, MountainCaveEntity } from '../entities/MountainCave
 import { createNixieNpc, NixieNpcEntity } from '../entities/NixieNpc';
 import { createNixiePond, NixiePondEntity } from '../entities/NixiePond';
 import { createSignpost, SignpostEntity } from '../entities/Signpost';
+import { createInfoBoard, InfoBoardEntity } from '../entities/InfoBoard';
 import { createTreasureChest, TreasureChestEntity } from '../entities/TreasureChest';
 import { createWeirBridgeScene, WeirBridgeEntity } from '../entities/WeirBridgeScene';
 import { createWildHunterNpc, WildHunterNpcEntity } from '../entities/WildHunterNpc';
@@ -88,9 +84,14 @@ import { buildMergedMushroomClusters, MushroomClusterOptions, MushroomType } fro
 import { buildMergedBirdhouses, BirdhouseInstance } from '../entities/Birdhouse';
 import { buildMergedFlowerClusters, FlowerClusterOptions, FlowerType } from '../entities/ForestFlowers';
 import { buildMergedForestBushes, ForestBushInstance, BushType, BushFlowerColor } from '../entities/ForestBush';
+import { buildInstancedMeadowGrass, MeadowGrassEntity, MeadowGrassSpot } from '../entities/MeadowGrass';
 import { Vector2D } from '../systems/CrossroadsState';
 import { disposeObject3D } from '../utils/threeUtils';
 import { getTerrainHeight } from '../utils/terrainHeight';
+import { PointLightPool } from '../utils/pointLightPool';
+import { setGltfTextureAnisotropy } from '../utils/gltfCache';
+import { createForestEnvironmentMap } from '../utils/proceduralEnvironment';
+import { computeTerrainNormal, getRoundContactShadowTexture } from '../utils/contactShadow';
 
 export type ScenePickResult =
   | { kind: 'npc'; point: Vector2D }
@@ -160,7 +161,7 @@ export class CrossroadsScene {
   private shadowsEnabled = true;
   private readonly onContextLostHandler: (event: Event) => void;
   private readonly onContextRestoredHandler: () => void;
-  private readonly playerGroup: THREE.Group;
+  private readonly playerCharacter: PlayerCharacterEntity;
   private readonly targetMarker: THREE.Mesh;
   private readonly signpost: SignpostEntity;
   private readonly guideNpc: GuideNpcEntity;
@@ -192,8 +193,7 @@ export class CrossroadsScene {
   private readonly path6Herbs: PathHerbsEntity;
   private readonly path7GateBlock: Path7GateBlockEntity;
   private readonly treasureChest: TreasureChestEntity;
-  private readonly hedgeMaze: HedgeMazeEntity;
-  private readonly fantasyTower: FantasyTowerEntity;
+  private readonly infoBoard: InfoBoardEntity;
   private snowfallPoints: THREE.Points | null = null;
   private snowfallFlakes: Array<{
     topY: number;
@@ -215,11 +215,8 @@ export class CrossroadsScene {
   private readonly pointerNdc = new THREE.Vector2();
 
   private cameraOrbitAngle = Math.atan2(START_PLAYER_POS.x, START_PLAYER_POS.z);
-  private cameraPitch = 0.56;
-  private cameraDistance = 11.0;
-  private mazeCameraFactor = 0.0;
-  private isPumpkinFocusActive = false;
-  private pumpkinFocusFactor = 0.0;
+  private cameraPitch = 0.34;
+  private cameraDistance = 4.8;
   private hoveredPathId: number | null = null;
   private isNpcHovered = false;
   private isGreyManHovered = false;
@@ -243,11 +240,21 @@ export class CrossroadsScene {
   private lastPlayerPos: Vector2D = { ...START_PLAYER_POS };
   private elapsedSeconds = 0;
   private terrainMatController: TerrainMaterialController | null = null;
+  private meadowGrass: MeadowGrassEntity | null = null;
+  private isMobileDevice = false;
+  private optimalTextureAnisotropy = 4;
+  private forestEnvMap: THREE.Texture | null = null;
+  private sunLight!: THREE.DirectionalLight;
+  private shadowExtent = 18;
+  private shadowMapSize = 1024;
+  private readonly sunDirectionOffset = new THREE.Vector3(16, 36, 14);
+  private readonly tempShadowFocus = new THREE.Vector3();
+  private readonly pointLightPool: PointLightPool;
 
-  // Nebelfarben: Heller Waldnebel auf der Lichtung und finster-dunkelroter Nebel im Höllenschlund
-  private readonly defaultFogColor = new THREE.Color(0xdce2e0);
+  // Nebelfarben: Warmer, sanfter Morgendunst auf der Lichtung und finster-dunkelroter Nebel im Höllenschlund
+  private readonly defaultFogColor = new THREE.Color(0xdfe2d8);
   private readonly hellFogColor = new THREE.Color(0x160708);
-  private readonly currentFogColor = new THREE.Color(0xdce2e0);
+  private readonly currentFogColor = new THREE.Color(0xdfe2d8);
 
   // Wiederverwendbare Hilfsobjekte zur Vermeidung von Garbage-Collection-Rucklern im Render-Loop
   private readonly tempTargetFogColor = new THREE.Color();
@@ -292,6 +299,28 @@ export class CrossroadsScene {
     this.renderer.setPixelRatio(this.getOptimalPixelRatio());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Filmic Tone Mapping & sRGB-Ausgabe für natürliche Wald- & Hautfarben ohne Ausbrennen bei Lava/Schnee
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    // Anisotrope Texturfilterung für gestochen scharfe Wege, Wiesen und 3D-Modelle auf flachen Blickwinkeln
+    this.isMobileDevice =
+      /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth < 768;
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    this.optimalTextureAnisotropy = Math.min(this.isMobileDevice ? 4 : 8, Math.max(1, maxAniso));
+    setGltfTextureAnisotropy(this.optimalTextureAnisotropy);
+    this.shadowMapSize = this.isMobileDevice ? 1024 : 2048;
+
+    // Prozedurale Wald-Umgebungsmap (PMREM / IBL, 0 KB Download) für edle Metall- & Kristallreflexe
+    this.forestEnvMap = createForestEnvironmentMap(this.renderer);
+    if (this.forestEnvMap) {
+      this.scene.environment = this.forestEnvMap;
+      this.scene.environmentIntensity = 0.34;
+    }
+
+    // Zentraler fester Pool aus 6 Punktlichtern (verhindert 20+ aktive Shader-Lichter & Shader-Recompiles)
+    this.pointLightPool = new PointLightPool(this.scene, 6);
 
     // Resilienz gegen WebGL-Kontextverlust (verhindert Totalabsturz auf mobilen Browsern wie iOS Safari)
     this.onContextLostHandler = (event: Event) => {
@@ -311,44 +340,35 @@ export class CrossroadsScene {
     this.setupLights();
     this.buildTerrainAndPaths();
 
-    // Schutzhütte direkt in die Mitte der Kreuzung stellen (offene Vorderseite nach +Z)
-    const cabin = createLogCabin((mesh) => {
-      this.pickableObjects.push(mesh);
-    });
+    // Schutzhütte direkt in die Mitte der Kreuzung stellen (offene Vorderseite nach +Z, Low-Poly-Hitbox)
+    const cabin = createLogCabin();
     cabin.position.set(0, 0, 0);
+    this.registerPickableMeshes(cabin);
     this.scene.add(cabin);
 
-    // Schatztruhe vor der Schutzhütte platzieren
+    // Schatztruhe vor der Schutzhütte platzieren (gemerged + 1 Box-Hitbox)
     this.treasureChest = createTreasureChest();
     this.treasureChest.group.position.set(0.85, 0, 2.0);
     this.treasureChest.group.rotation.y = -0.15;
-    this.treasureChest.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.treasureChest.group);
     this.scene.add(this.treasureChest.group);
 
     // Wegweiser rechts vor der Schutzhütte platzieren
     this.signpost = createSignpost();
     this.signpost.group.position.set(2.3, 0, 2.4);
-    this.signpost.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.signpost.group);
     this.scene.add(this.signpost.group);
 
-    // Hinweisgeber-NPC (Waldhüter Arvid) direkt links vor der Schutzhütte platzieren
-    this.guideNpc = createGuideNpc((mesh) => {
-      this.pickableObjects.push(mesh);
-    });
+    // Leere grüne Infotafel im Sachsenforst-Stil links neben der Schutzhütte (für spätere Prüfungs-Medaillen)
+    this.infoBoard = createInfoBoard();
+    this.infoBoard.group.position.set(-3.75, 0, 0.25);
+    this.infoBoard.group.rotation.y = 0.35;
+    this.scene.add(this.infoBoard.group);
+
+    // Hinweisgeber-NPC (Waldhüter Arvid) direkt links vor der Schutzhütte platzieren (Low-Poly-Hitbox)
+    this.guideNpc = createGuideNpc();
     this.guideNpc.group.position.set(-1.85, 0, 2.05);
-    this.guideNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.guideNpc.group);
     this.scene.add(this.guideNpc.group);
 
 
@@ -362,25 +382,17 @@ export class CrossroadsScene {
       CAVE_ENTRANCE_POS.z
     );
     this.mountainCave.rotation.y = CAVE_ENTRANCE_POS.rotationY;
-    this.mountainCave.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.mountainCave);
     this.scene.add(this.mountainCave);
 
-    // Das Graumännchen (NPC) direkt vor dem Höhleneingang am Ende des 1. Weges (Lazy Streaming)
+    // Das Graumännchen (NPC) direkt vor dem Höhleneingang am Ende des 1. Weges (Lazy Streaming, Hitbox)
     this.greyManNpc = createGreyManNpc({ lazy: true });
     this.greyManNpc.group.position.set(
       GREY_MAN_NPC_POS.x,
       getTerrainHeight(GREY_MAN_NPC_POS.x, GREY_MAN_NPC_POS.z),
       GREY_MAN_NPC_POS.z
     );
-    this.greyManNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.greyManNpc.group);
     this.scene.add(this.greyManNpc.group);
 
     // Waldteich mit Nixenstein und verfluchtem Schatz am Ende des 2. Weges (Lazy Streaming)
@@ -390,30 +402,17 @@ export class CrossroadsScene {
       getTerrainHeight(POND_CENTER_POS.x, POND_CENTER_POS.z),
       POND_CENTER_POS.z
     );
-    this.nixiePond.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh && child.userData?.interactableType) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.nixiePond.group);
     this.scene.add(this.nixiePond.group);
 
-    // Die Nixe / Meerjungfrau (NPC) im Waldteich am Ende des 2. Weges (Lazy Streaming)
-    this.nixieNpc = createNixieNpc(
-      (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
-      { lazy: true }
-    );
+    // Die Nixe / Meerjungfrau (NPC) im Waldteich am Ende des 2. Weges (Lazy Streaming, Hitbox)
+    this.nixieNpc = createNixieNpc(undefined, { lazy: true });
     this.nixieNpc.group.position.set(
       NIXIE_NPC_POS.x,
       getTerrainHeight(NIXIE_NPC_POS.x, NIXIE_NPC_POS.z),
       NIXIE_NPC_POS.z
     );
-    this.nixieNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.nixieNpc.group);
     this.scene.add(this.nixieNpc.group);
 
     // Brücke mit geschlossenem Wehr, kleinem Stausee und Bachlauf auf dem 3. Weg (Lazy Streaming)
@@ -426,30 +425,20 @@ export class CrossroadsScene {
       WEIR_BRIDGE_POS.z
     );
     this.weirBridge.group.rotation.y = WEIR_BRIDGE_POS.rotationY;
-    this.weirBridge.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh && child.userData?.interactableType) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.weirBridge.group);
     this.scene.add(this.weirBridge.group);
 
-    // Der Riese (NPC) am Ufer hinter der Wehrbrücke am Ende des 3. Weges (Lazy Streaming)
-    this.giantNpc = createGiantNpc((mesh) => {
-      this.pickableObjects.push(mesh);
-    }, { lazy: true });
+    // Der Riese (NPC) am Ufer hinter der Wehrbrücke am Ende des 3. Weges (Lazy Streaming, Hitbox)
+    this.giantNpc = createGiantNpc(undefined, { lazy: true });
     this.giantNpc.group.position.set(
       GIANT_NPC_POS.x,
       getTerrainHeight(GIANT_NPC_POS.x, GIANT_NPC_POS.z),
       GIANT_NPC_POS.z
     );
-    this.giantNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.giantNpc.group);
     this.scene.add(this.giantNpc.group);
 
-    // Stilisierter Höhlenbaum (stylized tree 3d model.glb) am Ende der tiefen Bachrinne (Lazy Streaming)
+    // Stilisierter Höhlenbaum (stylized tree 3d model.glb) am Ende der tiefen Bachrinne (Lazy Streaming, Hitbox)
     this.worldTree = createWorldTree({
       modelUrl: '/assets/models/stylized tree 3d model.glb',
       scale: 23.4,
@@ -458,27 +447,17 @@ export class CrossroadsScene {
       hasMound: false,
       hasAura: true,
       lazy: true,
-      onMeshLoaded: (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
     });
     this.worldTree.group.position.set(
       WORLD_TREE_POS.x,
       getTerrainHeight(WORLD_TREE_POS.x, WORLD_TREE_POS.z),
       WORLD_TREE_POS.z
     );
-    this.worldTree.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.worldTree.group);
     this.scene.add(this.worldTree.group);
 
-    // Zweiter uralter, riesiger Weltenbaum (fantasy tree 3d model.glb) direkt hinter dem Riesen (Lazy Streaming)
+    // Zweiter uralter, riesiger Weltenbaum (fantasy tree 3d model.glb) direkt hinter dem Riesen (Lazy Streaming, Hitbox)
     this.giantWorldTree = createWorldTree({
-      onMeshLoaded: (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
       rotationY: 1.15,
       sinkDepth: 1.65,
       moundRadius: 4.8,
@@ -492,14 +471,10 @@ export class CrossroadsScene {
       getTerrainHeight(GIANT_WORLD_TREE_POS.x, GIANT_WORLD_TREE_POS.z),
       GIANT_WORLD_TREE_POS.z
     );
-    this.giantWorldTree.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.giantWorldTree.group);
     this.scene.add(this.giantWorldTree.group);
 
-    // Dritter uralter, riesiger Weltenbaum (fantasy tree 3d model.glb) rechts neben dem Baum hinter dem Riesen (Lazy Streaming)
+    // Dritter uralter, riesiger Weltenbaum (fantasy tree 3d model.glb) rechts neben dem Baum hinter dem Riesen (Lazy Streaming, Hitbox)
     this.giantRightWorldTree = createWorldTree({
       modelUrl: '/assets/models/fantasy tree 3d model.glb',
       scale: 24.0,
@@ -511,23 +486,16 @@ export class CrossroadsScene {
       moundOffsetY: -0.25,
       hasAura: true,
       lazy: true,
-      onMeshLoaded: (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
     });
     this.giantRightWorldTree.group.position.set(
       GIANT_RIGHT_WORLD_TREE_POS.x,
       getTerrainHeight(GIANT_RIGHT_WORLD_TREE_POS.x, GIANT_RIGHT_WORLD_TREE_POS.z),
       GIANT_RIGHT_WORLD_TREE_POS.z
     );
-    this.giantRightWorldTree.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.giantRightWorldTree.group);
     this.scene.add(this.giantRightWorldTree.group);
 
-    // Magischer Baum (magical tree 3d model.glb) im Riesenteich rechts am Ende des Baches (Lazy Streaming)
+    // Magischer Baum (magical tree 3d model.glb) im Riesenteich rechts am Ende des Baches (Lazy Streaming, Hitbox)
     this.hollowTree = createWorldTree({
       modelUrl: '/assets/models/magical tree 3d model.glb',
       scale: 20.8,
@@ -536,37 +504,24 @@ export class CrossroadsScene {
       hasMound: false,
       hasAura: true,
       lazy: true,
-      onMeshLoaded: (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
     });
     this.hollowTree.group.position.set(
       HOLLOW_TREE_POS.x,
       getTerrainHeight(HOLLOW_TREE_POS.x, HOLLOW_TREE_POS.z),
       HOLLOW_TREE_POS.z
     );
-    this.hollowTree.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.hollowTree.group);
     this.scene.add(this.hollowTree.group);
 
-    // Lagerfeuerszene (Campfire Scene) auf der Waldlichtung am Ende des 4. Weges (Lazy Streaming)
-    this.lumberCamp = createLumberjackCamp((mesh) => {
-      this.pickableObjects.push(mesh);
-    }, { lazy: true });
+    // Lagerfeuerszene (Campfire Scene) auf der Waldlichtung am Ende des 4. Weges (Lazy Streaming, Hitbox)
+    this.lumberCamp = createLumberjackCamp(undefined, { lazy: true });
     this.lumberCamp.group.position.set(
       LUMBER_CAMP_POS.x,
       0.80,
       LUMBER_CAMP_POS.z
     );
     this.lumberCamp.group.rotation.y = LUMBER_CAMP_POS.rotationY;
-    this.lumberCamp.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh && child.userData?.interactableType) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.lumberCamp.group);
     this.scene.add(this.lumberCamp.group);
 
     // Baumstümpfe rund um die Holzfällerinsel auf Weg 4 (Zeugnisse der Holzfällungen im Wald)
@@ -603,27 +558,18 @@ export class CrossroadsScene {
     const lumberStumpsGroup = buildMergedTreeStumps(lumberStumpInstances);
     this.scene.add(lumberStumpsGroup);
 
-    // Das Holzweibchen (NPC) im Holzfällerlager am Ende des 4. Weges (3D-Walddruidin, Lazy Streaming)
-    this.woodWomanNpc = createWoodWomanNpc(
-      (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
-      {
-        interactableType: 'wood_woman',
-        defaultFacingTarget: { x: 15.2, z: 35.0 },
-        lazy: true,
-      }
-    );
+    // Das Holzweibchen (NPC) im Holzfällerlager am Ende des 4. Weges (Lazy Streaming, Hitbox)
+    this.woodWomanNpc = createWoodWomanNpc(undefined, {
+      interactableType: 'wood_woman',
+      defaultFacingTarget: { x: 15.2, z: 35.0 },
+      lazy: true,
+    });
     this.woodWomanNpc.group.position.set(
       WOOD_WOMAN_NPC_POS.x,
       getTerrainHeight(WOOD_WOMAN_NPC_POS.x, WOOD_WOMAN_NPC_POS.z),
       WOOD_WOMAN_NPC_POS.z
     );
-    this.woodWomanNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.woodWomanNpc.group);
     this.scene.add(this.woodWomanNpc.group);
 
     // Der feurige Höllenschlund am Ende des 5. Weges (3D-Lavakrater, Lazy Streaming)
@@ -638,17 +584,13 @@ export class CrossroadsScene {
       getTerrainHeight(HELL_CHASM_POS.x, HELL_CHASM_POS.z),
       HELL_CHASM_POS.z
     );
-    this.hellChasm.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh && child.userData?.interactableType) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.hellChasm.group);
     this.scene.add(this.hellChasm.group);
 
-    // Der Teufel / Dämonenkrieger (NPC) inmitten des Höllenschlundes am Ende des 5. Weges (Lazy Streaming)
+    // Der Teufel / Dämonenkrieger (NPC) inmitten des Höllenschlundes (Lazy Streaming, Hitbox + Pool-Adoption für eyeLight)
     this.devilNpc = createDevilNpc(
-      (mesh) => {
-        this.pickableObjects.push(mesh);
+      () => {
+        this.pointLightPool.adoptFromSubtree(this.devilNpc.group);
       },
       { lazy: true }
     );
@@ -657,67 +599,42 @@ export class CrossroadsScene {
       getTerrainHeight(DEVIL_NPC_POS.x, DEVIL_NPC_POS.z),
       DEVIL_NPC_POS.z
     );
-    this.devilNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.devilNpc.group);
     this.scene.add(this.devilNpc.group);
 
-    // Steinruinen (verfallener Steinturm & Mauerruine) mit Kräutergarten am Ende des 6. Weges (Lazy Streaming)
-    this.huntingLodge = createHuntingLodge((mesh) => {
-      this.pickableObjects.push(mesh);
-    }, { lazy: true });
+    // Mittelalterliche Burg mit Kräutergarten am Ende des 6. Weges (Lazy Streaming, Low-Poly-Hitboxen)
+    this.huntingLodge = createHuntingLodge(undefined, { lazy: true });
     this.huntingLodge.group.position.set(
       HUNTING_LODGE_POS.x,
       getTerrainHeight(HUNTING_LODGE_POS.x, HUNTING_LODGE_POS.z),
       HUNTING_LODGE_POS.z
     );
-    this.huntingLodge.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh && child.userData?.interactableType) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.huntingLodge.group);
     this.scene.add(this.huntingLodge.group);
 
-    // Der Wilde Jäger (NPC) an der Jagdhütte (3D-Waldläufer-Modell, Lazy Streaming)
-    this.wildHunterNpc = createWildHunterNpc((mesh) => {
-      this.pickableObjects.push(mesh);
-    }, { lazy: true });
+    // Der Wilde Jäger (NPC) an der Jagdhütte (Lazy Streaming, Hitbox)
+    this.wildHunterNpc = createWildHunterNpc(undefined, { lazy: true });
     this.wildHunterNpc.group.position.set(
       WILD_HUNTER_NPC_POS.x,
       getTerrainHeight(WILD_HUNTER_NPC_POS.x, WILD_HUNTER_NPC_POS.z),
       WILD_HUNTER_NPC_POS.z
     );
-    this.wildHunterNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.wildHunterNpc.group);
     this.scene.add(this.wildHunterNpc.group);
 
-    // Holzweibchen (NPC) vor den Pflanzkübeln an der Jagdhütte (Lazy Streaming)
-    this.woodWomanLodgeNpc = createWoodWomanNpc(
-      (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
-      {
-        interactableType: 'wood_woman_lodge',
-        defaultFacingTarget: WILD_HUNTER_NPC_POS,
-        modelPath: '/assets/models/forest+creature+3d+model.glb',
-        lazy: true,
-      }
-    );
+    // Holzweibchen (NPC) vor den Pflanzkübeln an der Jagdhütte (Lazy Streaming, Hitbox)
+    this.woodWomanLodgeNpc = createWoodWomanNpc(undefined, {
+      interactableType: 'wood_woman_lodge',
+      defaultFacingTarget: WILD_HUNTER_NPC_POS,
+      modelPath: '/assets/models/forest+creature+3d+model.glb',
+      lazy: true,
+    });
     this.woodWomanLodgeNpc.group.position.set(
       WOOD_WOMAN_LODGE_NPC_POS.x,
       getTerrainHeight(WOOD_WOMAN_LODGE_NPC_POS.x, WOOD_WOMAN_LODGE_NPC_POS.z),
       WOOD_WOMAN_LODGE_NPC_POS.z
     );
-    this.woodWomanLodgeNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.woodWomanLodgeNpc.group);
     this.scene.add(this.woodWomanLodgeNpc.group);
 
     // Das geschlossene Tor mit flankierenden Steinmauern am Ende des 7. Weges (Lazy Streaming)
@@ -730,37 +647,17 @@ export class CrossroadsScene {
       CLOSED_GATE_POS.z
     );
     this.closedGate.group.rotation.y = CLOSED_GATE_POS.rotationY;
-    this.closedGate.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh && child.userData?.interactableType) {
-        this.pickableObjects.push(child);
-      }
-    });
+    this.registerPickableMeshes(this.closedGate.group);
     this.scene.add(this.closedGate.group);
 
-    // Fabelwesen Lupo (NPC) auf dem halben Weg vom Startpunkt zur Kreuzung (Weg 7)
-    this.creatureNpc = createCreatureNpc(CREATURE_NPC_POS, {
-      onMeshLoaded: (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
-    });
-    this.creatureNpc.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    // Fabelwesen Lupo (NPC) auf dem halben Weg vom Startpunkt zur Kreuzung (Weg 7, Hitbox)
+    this.creatureNpc = createCreatureNpc(CREATURE_NPC_POS);
+    this.registerPickableMeshes(this.creatureNpc.group);
     this.scene.add(this.creatureNpc.group);
 
-    // Die 7 Hinweisgeber-Pilzwesen (mushroom+creature+3d+model.glb) auf den Pfaden 1 bis 7
-    this.mushroomCreatures = createMushroomCreatures({
-      onMeshLoaded: (mesh) => {
-        this.pickableObjects.push(mesh);
-      },
-    });
-    this.mushroomCreatures.group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        this.pickableObjects.push(child);
-      }
-    });
+    // Die 7 Hinweisgeber-Pilzwesen (mushroom+creature+3d+model.glb) auf den Pfaden 1 bis 7 (Hitboxen)
+    this.mushroomCreatures = createMushroomCreatures();
+    this.registerPickableMeshes(this.mushroomCreatures.group);
     this.scene.add(this.mushroomCreatures.group);
 
     // Magischer Felsbrocken, der Weg 1 (Silberstollen-Pfad) blockiert (Lazy Streaming)
@@ -768,8 +665,8 @@ export class CrossroadsScene {
     this.path1Boulder.group.position.y = getTerrainHeight(this.path1Boulder.group.position.x, this.path1Boulder.group.position.z) - 0.22;
     this.scene.add(this.path1Boulder.group);
 
-    // Magische Wasserpfütze, die Weg 2 (Nixenteich-Pfad) blockiert (prozedural, 0 MB)
-    this.path2Puddle = createPathPuddle();
+    // Magischer Felsenteich, der Weg 2 (Nixenteich-Pfad) blockiert (Lazy Streaming)
+    this.path2Puddle = createPathPuddle({ lazy: true });
     this.path2Puddle.group.position.y = getTerrainHeight(this.path2Puddle.group.position.x, this.path2Puddle.group.position.z) + 0.015;
     this.scene.add(this.path2Puddle.group);
 
@@ -806,18 +703,6 @@ export class CrossroadsScene {
       gateMushroom.visible = false;
     }
 
-    // Oben offenes Hecken-Labyrinth im Großen Westen (mit Verbindungsweg von Weg 7 und Turmvorplatz)
-    this.hedgeMaze = createHedgeMaze((mesh) => {
-      this.pickableObjects.push(mesh);
-    });
-    this.scene.add(this.hedgeMaze.group);
-
-    // Fantasy-Turm (fantasy tower 3d model.glb) mit begehbarer Treppe auf dem Vorplatz hinter dem Heckenlabyrinth
-    this.fantasyTower = createFantasyTower((mesh) => {
-      this.pickableObjects.push(mesh);
-    });
-    this.scene.add(this.fantasyTower.group);
-
     // Bäume rund um die Lichtung, zwischen den 7 Wegen und entlang aller Kurven von Weg 1 bis 7
     this.buildForestRing();
     this.buildCurvedPath1Trees();
@@ -829,6 +714,7 @@ export class CrossroadsScene {
     this.buildCurvedPath7Trees();
     this.buildInstancedForest();
     this.buildGrasslandWildflowers();
+    this.buildMeadowGrass();
     this.buildForestMushrooms();
     this.buildHellChasmBackdropRocks();
     this.buildSnowfallSystem();
@@ -838,15 +724,15 @@ export class CrossroadsScene {
     this.targetMarker = this.createTargetMarker();
     this.scene.add(this.targetMarker);
 
-    // Spielfigur (Wandernde Person) – Start auf Weg 7 mit Blick zur Kreuzung
-    this.playerGroup = this.createPlayerMarker();
+    // Spielfigur (animierter Wanderer / Entdecker) – Start auf Weg 7 mit Blick zur Kreuzung
+    this.playerCharacter = createPlayerCharacter();
     const startY = getTerrainHeight(START_PLAYER_POS.x, START_PLAYER_POS.z);
-    this.playerGroup.position.set(START_PLAYER_POS.x, startY, START_PLAYER_POS.z);
-    this.playerGroup.rotation.y = Math.atan2(-START_PLAYER_POS.x, -START_PLAYER_POS.z);
-    this.scene.add(this.playerGroup);
+    this.playerCharacter.group.position.set(START_PLAYER_POS.x, startY, START_PLAYER_POS.z);
+    this.playerCharacter.group.rotation.y = Math.atan2(-START_PLAYER_POS.x, -START_PLAYER_POS.z);
+    this.scene.add(this.playerCharacter.group);
 
     // Initiale Kamera-Ausrichtung hinter dem Spieler mit Blickrichtung zur Kreuzung (bodengeerdet)
-    const targetY = startY + 1.1;
+    const targetY = startY + 1.25;
     const horizontalDist = Math.cos(this.cameraPitch) * this.cameraDistance;
     let initCamX = START_PLAYER_POS.x + Math.sin(this.cameraOrbitAngle) * horizontalDist;
     let initCamZ = START_PLAYER_POS.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
@@ -866,33 +752,64 @@ export class CrossroadsScene {
     this.isLookTargetInit = true;
     this.camera.lookAt(this.currentLookTarget);
 
+    // Alle in Entities & Kreuzung angelegten Punktlichter zentral in den festen 6-Slot-Pool übernehmen
+    this.pointLightPool.adoptFromSubtree(this.scene);
+    this.updateSunShadowFocus(START_PLAYER_POS.x, startY, START_PLAYER_POS.z);
+
     window.addEventListener('resize', this.onResize);
     this.startBackgroundAssetStreaming();
   }
 
   private setupLights(): void {
-    const ambient = new THREE.AmbientLight(0xdbe3de, 0.52);
+    // Warme, natürliche Wald-Halbkugelbeleuchtung (ausgewogen für sattere, echte Bodenschatten ohne Fake-Kleckse)
+    const hemi = new THREE.HemisphereLight(0xeee9d8, 0x4f4632, 0.50);
+    this.scene.add(hemi);
+
+    const ambient = new THREE.AmbientLight(0xe5e0d4, 0.06);
     this.scene.add(ambient);
 
-    const sunLight = new THREE.DirectionalLight(0xfff3de, 0.92);
-    sunLight.position.set(16, 36, 14);
+    // Spieler-gefolgte Hauptsonne mit engem 36x36m Shadow-Frustum und präzisen Bias-Werten direkt an Sohlen & Wänden
+    const sunLight = new THREE.DirectionalLight(0xffe8c2, 1.34);
+    sunLight.position.copy(this.sunDirectionOffset);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 1024;
-    sunLight.shadow.mapSize.height = 1024;
-    sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 110;
-    sunLight.shadow.bias = -0.0004;
-    const d = 55;
+    sunLight.shadow.mapSize.width = this.shadowMapSize;
+    sunLight.shadow.mapSize.height = this.shadowMapSize;
+    sunLight.shadow.camera.near = 4;
+    sunLight.shadow.camera.far = 92;
+    sunLight.shadow.bias = -0.0002;
+    sunLight.shadow.normalBias = 0.004;
+    const d = this.shadowExtent;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
     sunLight.shadow.camera.bottom = -d;
     this.scene.add(sunLight);
+    this.scene.add(sunLight.target);
+    this.sunLight = sunLight;
+  }
+
+  /**
+   * Zentriert die Shadow-Kamera mit Texel-Snapping rund um die Spielfigur.
+   * Verhindert sowohl Schatten-Flimmern beim Laufen als auch das Abschneiden
+   * von Schatten an fernen Schauplätzen (Mine, Burg, Tor).
+   */
+  private updateSunShadowFocus(playerX: number, playerY: number, playerZ: number): void {
+    if (!this.sunLight) return;
+    // Grobes Raster auf Vielfache der Texel-Weltgröße minimiert Schattenkanten-Schwimmen
+    const snapStep = (this.shadowExtent * 2) / this.shadowMapSize * 4;
+    const snappedX = Math.round(playerX / snapStep) * snapStep;
+    const snappedZ = Math.round(playerZ / snapStep) * snapStep;
+    const snappedY = Math.round(playerY / snapStep) * snapStep;
+
+    this.tempShadowFocus.set(snappedX, snappedY, snappedZ);
+    this.sunLight.target.position.copy(this.tempShadowFocus);
+    this.sunLight.position.copy(this.tempShadowFocus).add(this.sunDirectionOffset);
+    this.sunLight.target.updateMatrixWorld();
   }
 
   private buildTerrainAndPaths(): void {
-    // 1. Splatmap-Terrain-System (gestochen scharfe gekachelte Waldwiese, Pfade & Obsidian-Lavaboden)
-    this.terrainMatController = createTerrainMaterial();
+    // 1. Splatmap-Terrain-System (gestochen scharfe gekachelte Waldwiese, Pfade & Obsidian-Lavaboden mit Anisotropie)
+    this.terrainMatController = createTerrainMaterial(undefined, this.optimalTextureAnisotropy);
 
     // 2. Weitläufiges 3D-Gelände mit natürlicher Höhenmap und plastischem Relief
     const groundGeo = new THREE.PlaneGeometry(240, 240, 160, 160);
@@ -1035,10 +952,10 @@ export class CrossroadsScene {
       if (!this.burnedTrunkMat) {
         const barkTex = createBarkTexture();
         if (barkTex.map) {
-          barkTex.map.repeat.set(2.5, 3.5);
+          barkTex.map.repeat.set(2.0, 2.0);
         }
         if (barkTex.bumpMap) {
-          barkTex.bumpMap.repeat.set(2.5, 3.5);
+          barkTex.bumpMap.repeat.set(2.0, 2.0);
         }
         this.burnedTrunkMat = new THREE.MeshStandardMaterial({
           color: 0x221a18,
@@ -1076,18 +993,20 @@ export class CrossroadsScene {
     if (!this.defaultTrunkMat) {
       const barkTex = createBarkTexture();
       if (barkTex.map) {
-        barkTex.map.repeat.set(2.5, 3.5);
+        barkTex.map.repeat.set(2.0, 2.0);
         barkTex.map.colorSpace = THREE.SRGBColorSpace;
+        barkTex.map.anisotropy = this.optimalTextureAnisotropy;
       }
       if (barkTex.bumpMap) {
-        barkTex.bumpMap.repeat.set(2.5, 3.5);
+        barkTex.bumpMap.repeat.set(2.0, 2.0);
+        barkTex.bumpMap.anisotropy = this.optimalTextureAnisotropy;
       }
       this.defaultTrunkMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
+        color: 0xfff5e8,
         map: barkTex.map ?? undefined,
         bumpMap: barkTex.bumpMap ?? undefined,
-        bumpScale: 0.032,
-        roughness: 0.78,
+        bumpScale: 0.042,
+        roughness: 0.86,
       });
     }
     return this.defaultTrunkMat;
@@ -1148,7 +1067,7 @@ export class CrossroadsScene {
           vertexColors: true,
         });
         this.burnedCrownLightMat = new THREE.MeshStandardMaterial({
-          color: 0x382e26,
+          color: 0x2a221b,
           map: foliageTex.map ?? undefined,
           bumpMap: foliageTex.bumpMap ?? undefined,
           bumpScale: 0.08,
@@ -1192,22 +1111,26 @@ export class CrossroadsScene {
       if (foliageTex.map) {
         foliageTex.map.repeat.set(1.0, 1.0);
         foliageTex.map.colorSpace = THREE.SRGBColorSpace;
+        foliageTex.map.anisotropy = this.optimalTextureAnisotropy;
       }
-      if (foliageTex.bumpMap) foliageTex.bumpMap.repeat.set(1.0, 1.0);
+      if (foliageTex.bumpMap) {
+        foliageTex.bumpMap.repeat.set(1.0, 1.0);
+        foliageTex.bumpMap.anisotropy = this.optimalTextureAnisotropy;
+      }
       this.defaultCrownDarkMat = new THREE.MeshStandardMaterial({
-        color: 0x9bc2a0,
+        color: 0xdbe8cb,
         map: foliageTex.map ?? undefined,
         bumpMap: foliageTex.bumpMap ?? undefined,
-        bumpScale: 0.08,
-        roughness: 0.74,
+        bumpScale: 0.075,
+        roughness: 0.82,
         vertexColors: true,
       });
       this.defaultCrownLightMat = new THREE.MeshStandardMaterial({
-        color: 0xbfe4c4,
+        color: 0xf2f7e4,
         map: foliageTex.map ?? undefined,
         bumpMap: foliageTex.bumpMap ?? undefined,
-        bumpScale: 0.08,
-        roughness: 0.68,
+        bumpScale: 0.075,
+        roughness: 0.78,
         vertexColors: true,
       });
     }
@@ -1222,8 +1145,8 @@ export class CrossroadsScene {
     const distCave = Math.hypot(x - CAVE_ENTRANCE_POS.x, z - CAVE_ENTRANCE_POS.z);
     if (distCave < 18.0) return true;
 
-    // Nur im oberen Steilabschnitt von Weg 1 ab z < -30.0 und in Bergnähe
-    if (z < -30.0 && x > 4.5 && x < 32.0) {
+    // Im gesamten oberen Bergwerks-Bereich ab z < -31.0 (mit klarem Abstand zum Weg 2 / Nixenteich)
+    if (z < -31.0 && x > 3.5 && x < 42.0) {
       return true;
     }
     return false;
@@ -1323,19 +1246,19 @@ export class CrossroadsScene {
             // Sanfter, nadelbaumtypischer Ast-Überhang (dezent nach unten geneigt)
             const tipDip = cosWave > 0 ? cosWave * 0.05 * height : 0;
             pos.setXYZ(i, x * rFactor, y - tipDip, z * rFactor);
-            // Plastischer Tiefenschatten (Ambient Occlusion) an den Astunterseiten
-            shade = cosWave > 0 ? 0.84 : 0.68;
+            // Sanfter, plastischer Tiefenschatten (Ambient Occlusion) ohne Absaufen ins Schwarze
+            shade = cosWave > 0 ? 0.90 : 0.78;
           } else if (normY < 0.1) {
             // Mittlerer Ast-Rücken: wölbt sich harmonisch mit für organisches Nadelvolumen
             const rFactor = 1.0 + (cosWave > 0 ? cosWave * branchDepth * 0.40 : cosWave * branchDepth * 0.20);
             const midDip = cosWave > 0 ? cosWave * 0.02 * height : 0;
             pos.setXYZ(i, x * rFactor, y - midDip, z * rFactor);
-            shade = 0.92;
+            shade = 0.97;
           } else {
             // Obere Astschräge / Wipfelübergang
             const rFactor = 1.0 + (cosWave > 0 ? cosWave * branchDepth * 0.15 : 0);
             pos.setXYZ(i, x * rFactor, y, z * rFactor);
-            shade = 1.06;
+            shade = 1.08;
           }
         }
 
@@ -1523,6 +1446,48 @@ export class CrossroadsScene {
       this.scene.add(burnedCrownLightMesh);
     }
 
+    // 5b. Minimaler, dezenter Kernschatten knapp um den Wurzelanlauf aller Waldbäume (1 Draw Call)
+    if (this.treeInstances.length > 0) {
+      const shadowGeo = new THREE.PlaneGeometry(1.30, 1.30);
+      shadowGeo.rotateX(-Math.PI / 2);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: getRoundContactShadowTexture() ?? undefined,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+        fog: true,
+      });
+      const treeShadowsMesh = new THREE.InstancedMesh(shadowGeo, shadowMat, this.treeInstances.length);
+      treeShadowsMesh.name = 'InstancedTreeContactShadows';
+      treeShadowsMesh.castShadow = false;
+      treeShadowsMesh.receiveShadow = false;
+      treeShadowsMesh.frustumCulled = false;
+      treeShadowsMesh.renderOrder = 2;
+      treeShadowsMesh.raycast = () => {};
+
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const terrainNorm = new THREE.Vector3();
+      const shadowDummy = new THREE.Object3D();
+
+      for (let i = 0; i < this.treeInstances.length; i++) {
+        const t = this.treeInstances[i];
+        const treeY = getTerrainHeight(t.x, t.z);
+        computeTerrainNormal(t.x, t.z, terrainNorm, 0.40);
+        const slopeLift = (1.0 - Math.min(1.0, terrainNorm.y)) * 0.14;
+        shadowDummy.position.set(t.x, treeY + 0.015 + slopeLift, t.z);
+        shadowDummy.quaternion.setFromUnitVectors(upVec, terrainNorm);
+        shadowDummy.scale.set(t.scale, 1, t.scale);
+        shadowDummy.updateMatrix();
+        treeShadowsMesh.setMatrixAt(i, shadowDummy.matrix);
+      }
+      treeShadowsMesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(treeShadowsMesh);
+    }
+
     // 6. Nistkästen AUSSCHLIESSLICH an den Bäumen am Rand der zentralen 7-Wege-Lichtung
     // Genau an den 7 Waldzwickeln zwischen den 7 Pfaden rund um die Schutzhütte (0, 0)
     const birdhouseInstances: BirdhouseInstance[] = [];
@@ -1677,32 +1642,6 @@ export class CrossroadsScene {
   /**
    * Prüft, ob ein Punkt im Bereich des Hecken-Labyrinths, des Verbindungspfades von Weg 7
    * oder des Turm-Vorplatzes liegt, um diesen Bereich von wilden Waldbäumen und Wiesenblumen freizuhalten.
-   */
-  private isNearMaze(x: number, z: number): boolean {
-    // 1. Turm-Vorplatz hinter dem Labyrinth
-    if (Math.hypot(x - HEDGE_MAZE_TOWER_CLEARING.x, z - HEDGE_MAZE_TOWER_CLEARING.z) < HEDGE_MAZE_TOWER_CLEARING.radius + 1.8) {
-      return true;
-    }
-    // 2. Bereich des Hecken-Labyrinths selbst
-    const mazeHalfW = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2 + 1.2;
-    const mazeHalfD = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2 + 1.2;
-    if (
-      Math.abs(x - HEDGE_MAZE_CONFIG.centerPos.x) <= mazeHalfW &&
-      Math.abs(z - HEDGE_MAZE_CONFIG.centerPos.z) <= mazeHalfD
-    ) {
-      return true;
-    }
-    // 3. Verbindungspfad von Weg 7
-    if (this.isNearCurvedCorridor(x, z, MAZE_CONNECT_WAYPOINTS, undefined, 2.2)) {
-      return true;
-    }
-    // 4. Bereich um den kolossalen Steampunk-Roboter auf seinem Marmorpodest
-    return (
-      Math.hypot(x - STEAMPUNK_ROBOT_CONFIG.pos.x, z - STEAMPUNK_ROBOT_CONFIG.pos.z) <
-      STEAMPUNK_ROBOT_CONFIG.pedestalRadius + 3.0
-    );
-  }
-
   /**
    * Prüft strikt, ob sich eine Koordinate auf den grünen Waldboden-Flächen befindet
    * und ausreichend Abstand zu allen braunen Wegen, Plätzen, Teichen, Felsen und Bauten hält.
@@ -1726,8 +1665,7 @@ export class CrossroadsScene {
       this.isNearPath4Corridor(x, z, 2.8) ||
       this.isNearPath5Corridor(x, z, 4.0) ||
       this.isNearPath6Corridor(x, z, 2.8) ||
-      this.isNearPath7Corridor(x, z, 2.8) ||
-      this.isNearMaze(x, z)
+      this.isNearPath7Corridor(x, z, 2.8)
     ) {
       return false;
     }
@@ -1790,8 +1728,7 @@ export class CrossroadsScene {
             this.isNearPath4Corridor(x, z, 3.0) ||
             this.isNearPath5Corridor(x, z, 3.0) ||
             this.isNearPath6Corridor(x, z, 3.0) ||
-            this.isNearPath7Corridor(x, z, 3.0) ||
-            this.isNearMaze(x, z)
+            this.isNearPath7Corridor(x, z, 3.0)
           ) {
             continue;
           }
@@ -2217,8 +2154,7 @@ export class CrossroadsScene {
           if (
             this.isNearPath7Corridor(tx, tz, 2.7) ||
             this.isNearPath6Corridor(tx, tz, 2.7) ||
-            this.isNearPath1Corridor(tx, tz, 2.7) ||
-            this.isNearMaze(tx, tz)
+            this.isNearPath1Corridor(tx, tz, 2.7)
           ) {
             continue;
           }
@@ -2406,6 +2342,221 @@ export class CrossroadsScene {
     if (flowerSpots.length > 0) {
       const mergedFlowersGroup = buildMergedFlowerClusters(flowerSpots);
       this.scene.add(mergedFlowersGroup);
+    }
+  }
+
+  /**
+   * Prüft, ob an einer Koordinate opakes 3D-Wiesengras wachsen darf.
+   * Erlaubt weiche Grasbüschel bis an den natürlichen Wegsaum (2.0m),
+   * schließt aber strikt alle Wege, Schauplätze, den Lavakessel sowie die alpine Schneezone aus.
+   */
+  private isPositionForMeadowGrass(x: number, z: number): boolean {
+    const distFromCenter = Math.hypot(x, z);
+    if (distFromCenter < 7.8 || distFromCenter > 68.0) {
+      return false;
+    }
+
+    // 1. Pfade (Weicher Saum ab ca. 2.0m Abstand zur Wegmitte; Teufelsweg 5 breiter freihalten)
+    if (
+      this.isNearPath1Corridor(x, z, 1.95) ||
+      this.isNearPath2Corridor(x, z, 1.95) ||
+      this.isNearPath3Corridor(x, z, 1.95) ||
+      this.isNearPath4Corridor(x, z, 1.95) ||
+      this.isNearPath5Corridor(x, z, 3.6) ||
+      this.isNearPath6Corridor(x, z, 1.95) ||
+      this.isNearPath7Corridor(x, z, 1.95)
+    ) {
+      return false;
+    }
+
+    // 2. Alpine Schneezone am Bergwerk / Nordost-Wald (analog TerrainSplatMap.ts inkl. Übergangspuffer)
+    if (x >= -1.0 && x <= 62.0 && z <= -28.5) {
+      return false;
+    }
+    if (Math.hypot(x - CAVE_ENTRANCE_POS.x, z - CAVE_ENTRANCE_POS.z) < 23.5) {
+      return false;
+    }
+
+    // 3. Lavakrater & Feuerhindernis auf Weg 5
+    if (Math.hypot(x - HELL_CHASM_POS.x, z - HELL_CHASM_POS.z) < 25.0) {
+      return false;
+    }
+    if (Math.hypot(x - PATH_5_FIRE_POS.x, z - PATH_5_FIRE_POS.z) < 4.2) {
+      return false;
+    }
+
+    // 4. Übrige Schauplätze, Wasserflächen und Bauten
+    if (Math.hypot(x - CLOSED_GATE_POS.x, z - CLOSED_GATE_POS.z) < 6.4) {
+      return false;
+    }
+    if (Math.hypot(x - POND_CENTER_POS.x, z - POND_CENTER_POS.z) < POND_CENTER_POS.radius + 1.4) {
+      return false;
+    }
+    if (Math.hypot(x - WEIR_BRIDGE_POS.x, z - WEIR_BRIDGE_POS.z) < 10.5) {
+      return false;
+    }
+    if (Math.hypot(x - LUMBER_CAMP_POS.x, z - LUMBER_CAMP_POS.z) < LUMBER_CAMP_POS.radius + 1.6) {
+      return false;
+    }
+    if (Math.hypot(x - HUNTING_LODGE_POS.x, z - HUNTING_LODGE_POS.z) < HUNTING_LODGE_POS.radius + 1.6) {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Verteilt opake 3D-Wiesengras-Büschel als ein einziges InstancedMesh (1 Draw Call,
+   * Wind-Vertex-Shader, automatische Mobile-Drosselung) im sichtbaren Waldsaum,
+   * an allen grünen Wegrändern und rund um die Lichtungen.
+   */
+  private buildMeadowGrass(): void {
+    const isMobile = this.isMobileDevice;
+    const maxTufts = isMobile ? 1300 : 2800;
+    const spots: MeadowGrassSpot[] = [];
+
+    // Deterministischer Mulberry32-PRNG für reproduzierbare, natürliche Wiesenverteilung
+    let seed = 0x7e9e42a1;
+    const nextRand = (): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const tryAddTuft = (x: number, z: number, edgeBias = 1.0): boolean => {
+      if (spots.length >= maxTufts) return false;
+      if (!this.isPositionForMeadowGrass(x, z)) return false;
+
+      const groundY = getTerrainHeight(x, z);
+      spots.push({
+        x,
+        // 2.5cm im Boden verankert, damit an Hanglagen keine Büschel schweben
+        y: groundY - 0.025,
+        z,
+        scale: (0.76 + nextRand() * 0.56) * edgeBias,
+        scaleY: 0.82 + nextRand() * 0.44,
+        rotationY: nextRand() * Math.PI * 2,
+        tiltX: (nextRand() - 0.5) * 0.14,
+        tiltZ: (nextRand() - 0.5) * 0.14,
+        colorSeed: nextRand(),
+      });
+      return true;
+    };
+
+    const tryAddClump = (
+      cx: number,
+      cz: number,
+      clumpCount: number,
+      spread: number,
+      edgeBias: number
+    ): void => {
+      if (!tryAddTuft(cx, cz, edgeBias)) return;
+      for (let k = 1; k < clumpCount; k++) {
+        const ang = nextRand() * Math.PI * 2;
+        const dist = 0.2 + nextRand() * spread;
+        tryAddTuft(cx + Math.cos(ang) * dist, cz + Math.sin(ang) * dist, edgeBias * (0.85 + nextRand() * 0.25));
+      }
+    };
+
+    // 1. Zentrale Waldkreuzung & umgebender Waldsaum (Radius 7.9m bis 23.5m)
+    const clearingClumpAttempts = isMobile ? 260 : 540;
+    for (let i = 0; i < clearingClumpAttempts && spots.length < maxTufts; i++) {
+      const angle = nextRand() * Math.PI * 2;
+      const r = 7.9 + Math.pow(nextRand(), 0.85) * 15.6;
+      const gx = Math.sin(angle) * r;
+      const gz = -Math.cos(angle) * r;
+      const edgeBias = r < 10.2 ? 0.88 : 1.04;
+      const clumpSize = r < 15.0 && nextRand() > 0.35 ? 2 : 1;
+      tryAddClump(gx, gz, clumpSize, 0.55, edgeBias);
+    }
+
+    // 2. Beidseitig entlang aller 7 Waldwege (vom weichen Wegsaum 2.0m bis tief in die Wiese 7.8m)
+    const allPaths: readonly (readonly PathPoint2D[])[] = [
+      PATH_1_WAYPOINTS,
+      PATH_2_WAYPOINTS,
+      PATH_3_WAYPOINTS,
+      PATH_4_WAYPOINTS,
+      PATH_5_WAYPOINTS,
+      PATH_6_WAYPOINTS,
+      PATH_7_WAYPOINTS,
+    ];
+    const stepLen = isMobile ? 1.55 : 0.92;
+
+    for (const wps of allPaths) {
+      for (let i = 0; i < wps.length - 1 && spots.length < maxTufts; i++) {
+        const a = wps[i];
+        const b = wps[i + 1];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.001) continue;
+
+        const ux = dx / len;
+        const uz = dz / len;
+        const perpX = -uz;
+        const perpZ = ux;
+        const steps = Math.max(1, Math.floor(len / stepLen));
+
+        for (let s = 0; s < steps && spots.length < maxTufts; s++) {
+          const t = (s + nextRand() * 0.85) / steps;
+          const segX = a.x + dx * t;
+          const segZ = a.z + dz * t;
+
+          for (const side of [-1, 1]) {
+            // Weicher Gras-Saum nah am Weg (2.05m - 3.35m)
+            const nearDist = 2.05 + nextRand() * 1.30;
+            const nearAlong = (nextRand() - 0.5) * 0.65;
+            tryAddClump(
+              segX + ux * nearAlong + perpX * side * nearDist,
+              segZ + uz * nearAlong + perpZ * side * nearDist,
+              nextRand() > 0.55 ? 2 : 1,
+              0.42,
+              0.88
+            );
+
+            // Dichtere Wiesen-Büschel im offenen Seitenraum (3.5m - 7.8m)
+            const farDist = 3.5 + nextRand() * 4.3;
+            const farAlong = (nextRand() - 0.5) * 0.9;
+            tryAddClump(
+              segX + ux * farAlong + perpX * side * farDist,
+              segZ + uz * farAlong + perpZ * side * farDist,
+              !isMobile && nextRand() > 0.45 ? 2 : 1,
+              0.58,
+              1.05
+            );
+          }
+        }
+      }
+    }
+
+    // 3. Schauplatz-Wiesenränder rund um die sonnigen Lichtungen
+    const meadowClearings: Array<{ x: number; z: number; minR: number; maxR: number }> = [
+      { x: CLOSED_GATE_POS.x, z: CLOSED_GATE_POS.z, minR: 6.6, maxR: 13.5 },
+      { x: POND_CENTER_POS.x, z: POND_CENTER_POS.z, minR: POND_CENTER_POS.radius + 1.6, maxR: POND_CENTER_POS.radius + 8.5 },
+      { x: WEIR_BRIDGE_POS.x, z: WEIR_BRIDGE_POS.z, minR: 10.8, maxR: 17.0 },
+      { x: LUMBER_CAMP_POS.x, z: LUMBER_CAMP_POS.z, minR: LUMBER_CAMP_POS.radius + 1.8, maxR: LUMBER_CAMP_POS.radius + 8.0 },
+      { x: HUNTING_LODGE_POS.x, z: HUNTING_LODGE_POS.z, minR: HUNTING_LODGE_POS.radius + 1.8, maxR: HUNTING_LODGE_POS.radius + 8.0 },
+    ];
+    const clearingAttemptsEach = isMobile ? 28 : 65;
+
+    for (const clearing of meadowClearings) {
+      for (let i = 0; i < clearingAttemptsEach && spots.length < maxTufts; i++) {
+        const ang = nextRand() * Math.PI * 2;
+        const r = clearing.minR + nextRand() * (clearing.maxR - clearing.minR);
+        tryAddClump(
+          clearing.x + Math.cos(ang) * r,
+          clearing.z + Math.sin(ang) * r,
+          nextRand() > 0.5 ? 2 : 1,
+          0.52,
+          0.98
+        );
+      }
+    }
+
+    if (spots.length > 0) {
+      this.meadowGrass = buildInstancedMeadowGrass(spots, this.getTerrainPreset());
+      this.scene.add(this.meadowGrass.mesh);
     }
   }
 
@@ -2722,26 +2873,45 @@ export class CrossroadsScene {
       rockConfigs.push({ rx, rz, baseRadius, height, rotY, tiltX, tiltZ, matIdx });
     }
 
+    // Alle 36 Basaltzacken nach Material zu genau 3 Draw Calls zusammenführen (statt 36 Einzel-Meshes)
+    const geometriesByMat: THREE.BufferGeometry[][] = [[], [], []];
+    const tmpMatrix = new THREE.Matrix4();
+    const tmpPos = new THREE.Vector3();
+    const tmpEuler = new THREE.Euler();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpScale = new THREE.Vector3(1, 1, 1);
+
     for (const r of rockConfigs) {
       // Höhe um 4.0m vergrößern und Felsen um 3.5m tief im Boden versenken,
       // damit selbst an steilen Kraterhängen kein Basisfelsen in der Luft schwebt, sondern satt clippt!
       const totalHeight = r.height + 4.0;
-      const rockMesh = new THREE.Mesh(
-        new THREE.ConeGeometry(r.baseRadius, totalHeight, 6),
-        rockMats[r.matIdx]
-      );
+      const rawGeo = new THREE.ConeGeometry(r.baseRadius, totalHeight, 6);
+      const geo = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo;
+      if (geo !== rawGeo) rawGeo.dispose();
+
       const wx = HELL_CHASM_POS.x + r.rx;
       const wz = HELL_CHASM_POS.z + r.rz;
       const groundY = getTerrainHeight(wx, wz);
-      rockMesh.position.set(
-        wx,
-        groundY + totalHeight / 2 - 3.5,
-        wz
-      );
-      rockMesh.rotation.set(r.tiltX, r.rotY, r.tiltZ);
-      rockMesh.castShadow = true;
-      rockMesh.receiveShadow = true;
-      rockGroup.add(rockMesh);
+      tmpPos.set(wx, groundY + totalHeight / 2 - 3.5, wz);
+      tmpEuler.set(r.tiltX, r.rotY, r.tiltZ);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpMatrix.compose(tmpPos, tmpQuat, tmpScale);
+      geo.applyMatrix4(tmpMatrix);
+
+      geometriesByMat[r.matIdx].push(geo);
+    }
+
+    for (let mIdx = 0; mIdx < geometriesByMat.length; mIdx++) {
+      const list = geometriesByMat[mIdx];
+      if (list.length === 0) continue;
+      const merged = BufferGeometryUtils.mergeGeometries(list, false);
+      for (const g of list) g.dispose();
+      if (merged) {
+        const mergedRockMesh = new THREE.Mesh(merged, rockMats[mIdx]);
+        mergedRockMesh.castShadow = false; // Kraterkessel liegt tief im roten Nebel; spart Shadow-Pass-Kosten
+        mergedRockMesh.receiveShadow = true;
+        rockGroup.add(mergedRockMesh);
+      }
     }
 
     this.scene.add(rockGroup);
@@ -2873,26 +3043,12 @@ export class CrossroadsScene {
     return ring;
   }
 
-  private createPlayerMarker(): THREE.Group {
-    const group = new THREE.Group();
+  public triggerPlayerCelebrate(): void {
+    this.playerCharacter.triggerCelebrate();
+  }
 
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.28, 0.65, 8, 12),
-      new THREE.MeshLambertMaterial({ color: 0xe2b86b })
-    );
-    body.position.y = 0.65;
-    body.castShadow = true;
-    group.add(body);
-
-    const cloak = new THREE.Mesh(
-      new THREE.ConeGeometry(0.4, 0.85, 12),
-      new THREE.MeshLambertMaterial({ color: 0x3b6e4c })
-    );
-    cloak.position.y = 0.55;
-    cloak.castShadow = true;
-    group.add(cloak);
-
-    return group;
+  public triggerPlayerAgree(): void {
+    this.playerCharacter.triggerAgree();
   }
 
   public getCameraOrbitAngle(): number {
@@ -2906,7 +3062,7 @@ export class CrossroadsScene {
   }
 
   public zoomCamera(deltaZoom: number): void {
-    this.cameraDistance = Math.max(5.5, Math.min(14.5, this.cameraDistance + deltaZoom));
+    this.cameraDistance = Math.max(2.8, Math.min(12.5, this.cameraDistance + deltaZoom));
   }
 
   /**
@@ -2915,14 +3071,6 @@ export class CrossroadsScene {
    * Am Fantasy-Turm (Labyrinth-Ausgang) steigt die Spielfigur stufenweise die Steintreppe bis zur Aussichtsplattform hinauf und wieder hinab.
    */
   private getPlayerGroundHeight(x: number, z: number): number {
-    if (this.fantasyTower) {
-      const curY = this.playerGroup ? this.playerGroup.position.y : undefined;
-      const towerHeight = this.fantasyTower.getHeightAt(x, z, curY);
-      if (towerHeight !== null) {
-        return towerHeight;
-      }
-    }
-
     const dxB = x - WEIR_BRIDGE_POS.x;
     const dzB = z - WEIR_BRIDGE_POS.z;
     const cosB = Math.cos(WEIR_BRIDGE_POS.rotationY);
@@ -2970,11 +3118,11 @@ export class CrossroadsScene {
   public snapCameraToPlayer(playerPos: Readonly<Vector2D>): void {
     this.lastPlayerPos = { x: playerPos.x, z: playerPos.z };
     const groundY = this.getPlayerGroundHeight(playerPos.x, playerPos.z);
-    this.playerGroup.position.set(playerPos.x, groundY, playerPos.z);
-    this.playerGroup.rotation.y = 0;
+    this.playerCharacter.group.position.set(playerPos.x, groundY, playerPos.z);
+    this.playerCharacter.group.rotation.y = 0;
     this.cameraOrbitAngle = 0;
 
-    const targetY = groundY + 1.1;
+    const targetY = groundY + 1.25;
     const horizontalDist = Math.cos(this.cameraPitch) * this.cameraDistance;
     let targetCamX = playerPos.x + Math.sin(this.cameraOrbitAngle) * horizontalDist;
     let targetCamZ = playerPos.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
@@ -2994,35 +3142,23 @@ export class CrossroadsScene {
     this.currentLookTarget.set(playerPos.x, targetY, playerPos.z);
     this.isLookTargetInit = true;
     this.camera.lookAt(this.currentLookTarget);
+    this.updateSunShadowFocus(playerPos.x, groundY, playerPos.z);
   }
 
-  public setPumpkinFocus(active: boolean, snap = true): void {
-    this.isPumpkinFocusActive = active;
-    if (!active) {
-      this.pumpkinFocusFactor = 0.0;
-      if (snap) {
-        // Sofortiges Zurückspringen der Kamera in den Normalmodus
-        const playerPos = this.playerGroup.position;
-        const groundY = getTerrainHeight(playerPos.x, playerPos.z);
-        const horizontalDist = Math.cos(this.cameraPitch) * this.cameraDistance;
-        const targetCamX = playerPos.x + Math.sin(this.cameraOrbitAngle) * horizontalDist;
-        const targetCamZ = playerPos.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
-        const targetCamGroundY = getTerrainHeight(targetCamX, targetCamZ);
-        const normalCamHeight = Math.max(
-          targetCamGroundY + 0.75,
-          groundY + 0.75,
-          groundY + 1.1 + Math.sin(this.cameraPitch) * this.cameraDistance
-        );
-        this.camera.position.set(targetCamX, normalCamHeight, targetCamZ);
-        this.currentLookTarget.set(playerPos.x, groundY + 1.1, playerPos.z);
-        this.isLookTargetInit = true;
-        this.camera.lookAt(this.currentLookTarget);
+  /**
+   * Registriert ausschließlich interaktive Meshes (vorzugsweise schlanke Hitboxen)
+   * und schließt temporäre Platzhalter-Fallbacks vom Raycasting aus.
+   */
+  private registerPickableMeshes(root: THREE.Object3D): void {
+    root.traverse((child) => {
+      if (
+        (child as THREE.Mesh).isMesh &&
+        child.userData?.interactableType &&
+        !child.userData?.isFallback
+      ) {
+        this.pickableObjects.push(child);
       }
-    }
-  }
-
-  public isPumpkinFocus(): boolean {
-    return this.isPumpkinFocusActive;
+    });
   }
 
   public setHoveredPathId(pathId: number | null): void {
@@ -3241,6 +3377,13 @@ export class CrossroadsScene {
     this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
+    // Verwaiste/disposete Fallback-Meshes ohne Parent bei Bedarf kompakt aus pickableObjects entfernen
+    for (let i = this.pickableObjects.length - 1; i >= 0; i--) {
+      if (!this.pickableObjects[i].parent) {
+        this.pickableObjects.splice(i, 1);
+      }
+    }
+
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const hits = this.raycaster.intersectObjects(this.pickableObjects, false);
 
@@ -3374,6 +3517,7 @@ export class CrossroadsScene {
         this.greyManNpc.loadModel?.();
         break;
       case 2:
+        this.path2Puddle.loadModel?.();
         this.nixiePond.loadModel?.();
         this.nixieNpc.loadModel?.();
         break;
@@ -3441,20 +3585,26 @@ export class CrossroadsScene {
   ): void {
     this.elapsedSeconds += dtSeconds;
 
-    // Blickrichtung der Spielfigur sanft in Bewegungsrichtung drehen
+    // Blickrichtung der Spielfigur weich in Bewegungsrichtung drehen und Skelettanimation aktualisieren
     const moveDx = playerPos.x - this.lastPlayerPos.x;
     const moveDz = playerPos.z - this.lastPlayerPos.z;
-    if (Math.hypot(moveDx, moveDz) > 0.002) {
+    const moveDist = Math.hypot(moveDx, moveDz);
+    const moveSpeed = dtSeconds > 0.0001 ? moveDist / dtSeconds : 0;
+    if (moveDist > 0.002) {
       const targetRotation = Math.atan2(moveDx, moveDz);
-      this.playerGroup.rotation.y = targetRotation;
+      let angleDiff = targetRotation - this.playerCharacter.group.rotation.y;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+      this.playerCharacter.group.rotation.y += angleDiff * Math.min(1.0, dtSeconds * 14.0);
     }
     this.lastPlayerPos = { x: playerPos.x, z: playerPos.z };
     const groundY = this.getPlayerGroundHeight(playerPos.x, playerPos.z);
     // Sanfte vertikale Interpolation, um sprunghafte Höhensprünge an Stufen oder Terrainübergängen auszuschließen
-    const curPlayerY = this.playerGroup.position.y;
+    const curPlayerY = this.playerCharacter.group.position.y;
     const diffPlayerY = Math.abs(curPlayerY - groundY);
     const smoothPlayerY = diffPlayerY > 1.2 ? groundY : THREE.MathUtils.lerp(curPlayerY, groundY, 0.35);
-    this.playerGroup.position.set(playerPos.x, smoothPlayerY, playerPos.z);
+    this.playerCharacter.group.position.set(playerPos.x, smoothPlayerY, playerPos.z);
+    this.playerCharacter.update(dtSeconds, moveSpeed, isDialogueActive);
 
     // Entfernungs-Culling: Entities, die weiter als 33m entfernt sind (durch Nebel ab 22m verborgen),
     // pausieren ihre rechenintensiven Animationen, Partikel- und Skelettberechnungen.
@@ -3518,11 +3668,19 @@ export class CrossroadsScene {
       );
     }
 
-    // Die uralten Weltenbäume (sanft schwebende Kronenlichter)
-    this.worldTree.update(this.elapsedSeconds, dtSeconds);
-    this.giantWorldTree.update(this.elapsedSeconds, dtSeconds);
-    this.giantRightWorldTree.update(this.elapsedSeconds, dtSeconds);
-    this.hollowTree.update(this.elapsedSeconds, dtSeconds);
+    // Die uralten Weltenbäume (sanft schwebende Kronenlichter nur in Spielernähe aktualisieren)
+    if (Math.hypot(playerPos.x - WORLD_TREE_POS.x, playerPos.z - WORLD_TREE_POS.z) < 42) {
+      this.worldTree.update(this.elapsedSeconds, dtSeconds);
+    }
+    if (Math.hypot(playerPos.x - GIANT_WORLD_TREE_POS.x, playerPos.z - GIANT_WORLD_TREE_POS.z) < 42) {
+      this.giantWorldTree.update(this.elapsedSeconds, dtSeconds);
+    }
+    if (Math.hypot(playerPos.x - GIANT_RIGHT_WORLD_TREE_POS.x, playerPos.z - GIANT_RIGHT_WORLD_TREE_POS.z) < 42) {
+      this.giantRightWorldTree.update(this.elapsedSeconds, dtSeconds);
+    }
+    if (Math.hypot(playerPos.x - HOLLOW_TREE_POS.x, playerPos.z - HOLLOW_TREE_POS.z) < 42) {
+      this.hollowTree.update(this.elapsedSeconds, dtSeconds);
+    }
     // Weg 4: Holzfällerlager & Holzweibchen
     if (distLumber < 33) {
       this.lumberCamp.update(this.elapsedSeconds);
@@ -3583,8 +3741,6 @@ export class CrossroadsScene {
     this.path5Fire.update(dtSeconds, this.isFireHovered);
     this.path6Herbs.update(dtSeconds, this.isHerbsHovered);
     this.path7GateBlock.update(dtSeconds, this.isPath7GateBlockHovered);
-    this.treasureChest.update(dtSeconds, isChestOpen, this.isChestHovered);
-    this.fantasyTower.update(dtSeconds);
 
     // Ziel-Markierung am Boden anzeigen, solange Click-to-Move aktiv ist
     if (targetPos) {
@@ -3608,6 +3764,9 @@ export class CrossroadsScene {
       this.terrainMatController.setLavaPulse(groundPulse);
     }
 
+    // Sanftes Wind-Wiegen des opaken 3D-Wiesengrases (GPU-Vertex-Shader)
+    this.meadowGrass?.update(this.elapsedSeconds);
+
     // Edelstein am jeweils aktiven Storyweg (Weg 1 bis 7 bzw. aktuell gewählter Storyweg) leuchten lassen
     const pulse = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 3.2);
     this.pathGemstones.forEach((gem, id) => {
@@ -3624,28 +3783,29 @@ export class CrossroadsScene {
       if (isActiveQuestPath || flash > 0) {
         gem.material.emissive.setHex(gem.baseColor);
         gem.material.emissiveIntensity = 1.05 + pulse * 0.65 + flash;
-        gem.light.intensity = 1.35 + pulse * 0.75 + flash * 1.8;
-        // PointLight-Culling: Nur leuchten, wenn der Pfad aktiv ausgewählt, gehovert oder gepulst ist
+        // Virtuelle Punktlicht-Intensität (der zentrale PointLightPool aktiviert automatisch die nächsten Lichter)
         const shouldLight = selectedPathId === id || this.hoveredPathId === id || flash > 0;
-        gem.light.visible = shouldLight;
+        gem.light.intensity = shouldLight ? 1.35 + pulse * 0.75 + flash * 1.8 : 0;
         gem.mesh.position.y = 0.65 + Math.sin(this.elapsedSeconds * 2.4 + id) * 0.05;
         gem.mesh.rotation.y = this.elapsedSeconds * (flash > 0 ? 3.6 : 1.1);
       } else if (id === this.hoveredPathId || id === selectedPathId) {
         gem.material.emissive.setHex(gem.baseColor);
         gem.material.emissiveIntensity = 0.35;
         gem.light.intensity = 0.3;
-        gem.light.visible = true;
         gem.mesh.position.y = 0.62;
         gem.mesh.rotation.y = this.elapsedSeconds * 0.8;
       } else {
         gem.material.emissive.setHex(0x000000);
         gem.material.emissiveIntensity = 0;
         gem.light.intensity = 0;
-        gem.light.visible = false;
         gem.mesh.position.y = 0.62;
         gem.mesh.rotation.y = this.elapsedSeconds * 0.35;
       }
     });
+
+    // Dynamische Shadow-Kamera und festen 6-Slot-Punktlicht-Pool auf Spielerposition nachführen
+    this.updateSunShadowFocus(playerPos.x, smoothPlayerY, playerPos.z);
+    this.pointLightPool.update(playerPos);
 
 
     // Dynamische Nebel- und Himmelanpassung:
@@ -3669,30 +3829,9 @@ export class CrossroadsScene {
       (this.scene.fog as THREE.Fog).near = THREE.MathUtils.lerp((this.scene.fog as THREE.Fog).near, targetNear, 0.06);
     }
 
-    // Prüfe, ob sich der Spieler in den engen Hecken-Gängen des Labyrinths befindet:
-    // Nur im Gang-Grid wird die Kamera sanft auf Kopfhöhe (Augenhöhe ~1.68m) fixiert,
-    // sodass der Spieler mitten in den Gängen steht. Auf dem Turm-Vorplatz und der Turm-Treppe
-    // wechselt die Kamera butterweich in die Verfolgerperspektive zurück, um die freie Aussicht zu gewähren.
-    const inMaze = this.hedgeMaze.isInMazeGrid(playerPos.x, playerPos.z);
-    this.mazeCameraFactor = THREE.MathUtils.lerp(this.mazeCameraFactor, inMaze ? 1.0 : 0.0, 0.08);
-
-    // Cineastischer Kamera-Zoom auf den Mechanischen Kürbis auf dem Turm-Thron
-    this.pumpkinFocusFactor = THREE.MathUtils.lerp(
-      this.pumpkinFocusFactor,
-      this.isPumpkinFocusActive ? 1.0 : 0.0,
-      0.06
-    );
-
     // Sanfte Verfolgerkamera mit Maus-Orbit, Neigung (Pitch) und Zoom (Distanz)
-    const effectiveDistance = THREE.MathUtils.lerp(this.cameraDistance, 0.15, this.mazeCameraFactor);
-    const effectivePitch = THREE.MathUtils.lerp(
-      this.cameraPitch,
-      Math.max(-0.10, Math.min(0.20, this.cameraPitch)),
-      this.mazeCameraFactor
-    );
-    const targetY = THREE.MathUtils.lerp(groundY + 1.1, groundY + 1.68, this.mazeCameraFactor);
-
-    const horizontalDist = Math.cos(effectivePitch) * effectiveDistance;
+    const targetY = groundY + 1.25;
+    const horizontalDist = Math.cos(this.cameraPitch) * this.cameraDistance;
     let targetCamX = playerPos.x + Math.sin(this.cameraOrbitAngle) * horizontalDist;
     let targetCamZ = playerPos.z + Math.cos(this.cameraOrbitAngle) * horizontalDist;
 
@@ -3708,79 +3847,39 @@ export class CrossroadsScene {
       targetCamZ = clamped.z;
     }
 
-    // Geländehöhe und Turmhöhe an der Kameraposition prüfen (Kamera darf niemals in den Boden oder Turm einsinken!)
+    // Geländehöhe an der Kameraposition prüfen (Kamera darf niemals in den Boden einsinken!)
     const targetCamGroundY = getTerrainHeight(targetCamX, targetCamZ);
-    const towerCamH = this.fantasyTower.getHeightAt(targetCamX, targetCamZ);
-    const effectiveCamGroundY = towerCamH !== null ? Math.max(targetCamGroundY, towerCamH) : targetCamGroundY;
-    const normalCamHeight = Math.max(
-      effectiveCamGroundY + 0.75,
+    const camHeight = Math.max(
+      targetCamGroundY + 0.75,
       groundY + 0.75,
-      targetY + Math.sin(effectivePitch) * effectiveDistance
+      targetY + Math.sin(this.cameraPitch) * this.cameraDistance
     );
-    const headCamHeight = groundY + 1.68 + Math.sin(effectivePitch) * effectiveDistance;
-    let camHeight = THREE.MathUtils.lerp(normalCamHeight, headCamHeight, this.mazeCameraFactor);
-
-    // Wenn der Fokus auf den Mechanischen Kürbis aktiv ist: Kamera zoomt frontal auf den Stuhl unter dem Dach
-    if (this.pumpkinFocusFactor > 0.001) {
-      const pumpkinPos = this.fantasyTower.getPumpkinWorldPos();
-      // Kamera steht exakt auf der Mittelachse Z = -5.0 (zentral durch den offenen Portalbogen, keine Säule im Weg)
-      // und ca. 2.3m vor dem Kürbis auf oberer Treppenhöhe
-      const pumpkinCamX = pumpkinPos.x + 2.30;
-      const pumpkinCamY = pumpkinPos.y - 0.70;
-      const pumpkinCamZ = pumpkinPos.z;
-
-      targetCamX = THREE.MathUtils.lerp(targetCamX, pumpkinCamX, this.pumpkinFocusFactor);
-      camHeight = THREE.MathUtils.lerp(camHeight, pumpkinCamY, this.pumpkinFocusFactor);
-      targetCamZ = THREE.MathUtils.lerp(targetCamZ, pumpkinCamZ, this.pumpkinFocusFactor);
-    }
 
     this.tempTargetCamPos.set(targetCamX, camHeight, targetCamZ);
-    this.camera.position.lerp(this.tempTargetCamPos, this.pumpkinFocusFactor > 0.1 ? 0.12 : (this.mazeCameraFactor > 0.5 ? 0.22 : 0.14));
+    // Straffe, frame-rate-unabhängige Nachführung: Kamera klebt unmittelbar und ruhig am Charakter
+    const camFollowAlpha = 1 - Math.exp(-18 * dtSeconds);
+    const lookFollowAlpha = 1 - Math.exp(-22 * dtSeconds);
+    this.camera.position.lerp(this.tempTargetCamPos, camFollowAlpha);
 
-    // Absoluter Bodenschutz: Weich nach oben abfedern, falls die Kamera zu tief sinkt (kein hartes Überschreiben)
-    if (this.pumpkinFocusFactor < 0.85) {
-      const currentCamGroundY = getTerrainHeight(this.camera.position.x, this.camera.position.z);
-      const curTowerCamH = this.fantasyTower.getHeightAt(this.camera.position.x, this.camera.position.z);
-      const curEffectiveGroundY = curTowerCamH !== null ? Math.max(currentCamGroundY, curTowerCamH) : currentCamGroundY;
-      const minCamY = curEffectiveGroundY + 0.75;
-      if (this.camera.position.y < minCamY) {
-        this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, minCamY, 0.25);
-      }
+    // Absoluter Bodenschutz: Weich nach oben abfedern, falls die Kamera zu tief sinkt
+    const currentCamGroundY = getTerrainHeight(this.camera.position.x, this.camera.position.z);
+    const minCamY = currentCamGroundY + 0.75;
+    if (this.camera.position.y < minCamY) {
+      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, minCamY, lookFollowAlpha);
     }
 
-    // Blickrichtung: Normalerweise Verfolger/Labyrinth, bei Kürbis-Fokus direkt auf das Gesicht des Mechanischen Kürbisses
-    const lookDirX = -Math.sin(this.cameraOrbitAngle);
-    const lookDirZ = -Math.cos(this.cameraOrbitAngle);
-    let effectiveLookX = THREE.MathUtils.lerp(playerPos.x, playerPos.x + lookDirX * 10.0, this.mazeCameraFactor);
-    let effectiveLookZ = THREE.MathUtils.lerp(playerPos.z, playerPos.z + lookDirZ * 10.0, this.mazeCameraFactor);
-    let effectiveLookY = THREE.MathUtils.lerp(targetY, targetY - Math.tan(effectivePitch) * 10.0, this.mazeCameraFactor);
-
-    if (this.pumpkinFocusFactor > 0.001) {
-      const pumpkinPos = this.fantasyTower.getPumpkinWorldPos();
-      effectiveLookX = THREE.MathUtils.lerp(effectiveLookX, pumpkinPos.x, this.pumpkinFocusFactor);
-      effectiveLookY = THREE.MathUtils.lerp(effectiveLookY, pumpkinPos.y - 0.10, this.pumpkinFocusFactor);
-      effectiveLookZ = THREE.MathUtils.lerp(effectiveLookZ, pumpkinPos.z, this.pumpkinFocusFactor);
-    }
-
-    // Gedämpfte Blickpunkt-Interpolation: Eliminiert Mikrovibrationen und Zittereffekte auf Treppen vollständig
+    // Direkte, ruhige Blickpunkt-Interpolation
     if (!this.isLookTargetInit) {
-      this.currentLookTarget.set(effectiveLookX, effectiveLookY, effectiveLookZ);
+      this.currentLookTarget.set(playerPos.x, targetY, playerPos.z);
       this.isLookTargetInit = true;
     } else {
-      const lookLerpSpeed = this.pumpkinFocusFactor > 0.1 ? 0.12 : (this.mazeCameraFactor > 0.5 ? 0.22 : 0.16);
-      this.currentLookTarget.x = THREE.MathUtils.lerp(this.currentLookTarget.x, effectiveLookX, lookLerpSpeed);
-      this.currentLookTarget.y = THREE.MathUtils.lerp(this.currentLookTarget.y, effectiveLookY, lookLerpSpeed);
-      this.currentLookTarget.z = THREE.MathUtils.lerp(this.currentLookTarget.z, effectiveLookZ, lookLerpSpeed);
+      this.currentLookTarget.x = THREE.MathUtils.lerp(this.currentLookTarget.x, playerPos.x, lookFollowAlpha);
+      this.currentLookTarget.y = THREE.MathUtils.lerp(this.currentLookTarget.y, targetY, lookFollowAlpha);
+      this.currentLookTarget.z = THREE.MathUtils.lerp(this.currentLookTarget.z, playerPos.z, lookFollowAlpha);
     }
 
     this.camera.lookAt(this.currentLookTarget);
-
-    // Im Labyrinth bei Kopfhöhe die eigene Spielfigur ausblenden, um freie Sicht zu haben
-    if (this.mazeCameraFactor > 0.7 && this.pumpkinFocusFactor < 0.2) {
-      this.playerGroup.visible = false;
-    } else {
-      this.playerGroup.visible = true;
-    }
+    this.playerCharacter.group.visible = true;
 
     if (!this.isContextLost) {
       this.renderer.render(this.scene, this.camera);
@@ -3937,6 +4036,7 @@ export class CrossroadsScene {
 
   public setTerrainPreset(presetKey: TerrainPresetKey): void {
     this.terrainMatController?.setPreset(presetKey);
+    this.meadowGrass?.setPreset(presetKey);
   }
 
   public getTerrainPreset(): TerrainPresetKey {
@@ -3951,6 +4051,10 @@ export class CrossroadsScene {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLostHandler);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestoredHandler);
     window.removeEventListener('resize', this.onResize);
+    this.meadowGrass?.dispose();
+    this.meadowGrass = null;
+    this.forestEnvMap?.dispose();
+    this.forestEnvMap = null;
     disposeObject3D(this.scene);
     this.renderer.dispose();
   }

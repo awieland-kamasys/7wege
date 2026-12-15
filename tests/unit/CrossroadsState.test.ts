@@ -24,12 +24,6 @@ import {
   WOOD_WOMAN_LODGE_NPC_POS,
   WOOD_WOMAN_NPC_POS,
   CLOSED_GATE_POS,
-  HEDGE_MAZE_CONFIG,
-  HEDGE_MAZE_ENTRANCE,
-  HEDGE_MAZE_EXIT,
-  HEDGE_MAZE_TOWER_CLEARING,
-  MAZE_CONNECT_WAYPOINTS,
-  MAZE_GATE_POSTS_POS,
 } from '../../src/game/data/paths';
 import { CrossroadsState } from '../../src/game/systems/CrossroadsState';
 import { DialogueSystem } from '../../src/game/systems/DialogueSystem';
@@ -1079,6 +1073,24 @@ describe('DialogueSystem (Kommunikationssystem für Waldhüter, Graumännchen, N
     expect(state.isReturning()).toBe(false);
   });
 
+  it('umgeht beim schnellen Rücklauf von der Silbermine (Weg 1) die Schutzhütte ohne an der Rückwand hängenzubleiben', () => {
+    const state = new CrossroadsState();
+    // Weg 1 ist freigeräumt (Felsbrocken entfernt), Spieler steht tief auf Weg 1 (Silbermine)
+    state.removePath1Boulder();
+    state.movePlayerToPathEntrance(1, 20);
+    state.returnToClearing();
+
+    // Realistische 60-FPS-Schritte mit 13 m/s simulieren (über ca. 5 Sekunden)
+    for (let i = 0; i < 300; i++) {
+      state.updateAutoWalk(1 / 60);
+    }
+
+    expect(state.isReturning()).toBe(false);
+    expect(state.getTargetPosition()).toBeNull();
+    const finalPos = state.getPlayerPosition();
+    expect(Math.hypot(finalPos.x - 0, finalPos.z - 4.8)).toBeLessThan(0.25);
+  });
+
   it('hebt per Wegweiser-Sockel die Wegbegrenzung auf, behält aber Hinderniskollisionen bei', () => {
     const state = new CrossroadsState();
     expect(state.isPathBoundaryDisabled()).toBe(false);
@@ -1351,88 +1363,5 @@ describe('DialogueSystem (Kommunikationssystem für Waldhüter, Graumännchen, N
 
     // Erneutes Aufheben liefert false
     expect(state.unblockPath7Gate()).toBe(false);
-  });
-
-  it('integriert das oben offene Hecken-Labyrinth im Großen Westen mit Verbindungsweg von Weg 7 und Turmvorplatz', () => {
-    const state = new CrossroadsState();
-
-    // 1. Verbindungsweg von Weg 7 zum Hecken-Labyrinth
-    const mazePathPoint = MAZE_CONNECT_WAYPOINTS[2]; // (-23.4, -9.8)
-    expect(state.isPointOnMazePath(mazePathPoint.x, mazePathPoint.z)).toBe(true);
-    expect(state.isPointOnClearingOrPath(mazePathPoint.x, mazePathPoint.z)).toBe(true);
-    expect(state.isWalkable(mazePathPoint.x, mazePathPoint.z)).toBe(true);
-
-    // 2. Labyrinth-Eingang (Ostseite) ist begehbar
-    expect(state.isPointInHedgeMaze(HEDGE_MAZE_ENTRANCE.x, HEDGE_MAZE_ENTRANCE.z)).toBe(true);
-    expect(state.isWalkable(HEDGE_MAZE_ENTRANCE.x, HEDGE_MAZE_ENTRANCE.z)).toBe(true);
-
-    // 3. Freier Gang im Inneren des Labyrinths (Zelle r=1, c=1) ist begehbar
-    const halfW = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2;
-    const halfD = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2;
-    const corridorX = HEDGE_MAZE_CONFIG.centerPos.x - halfW + 1.5 * HEDGE_MAZE_CONFIG.cellSize;
-    const corridorZ = HEDGE_MAZE_CONFIG.centerPos.z - halfD + 1.5 * HEDGE_MAZE_CONFIG.cellSize;
-    expect(state.isPointInHedgeMaze(corridorX, corridorZ)).toBe(true);
-    expect(state.isWalkable(corridorX, corridorZ)).toBe(true);
-
-    // 4. Heckenwand (Zelle r=0, c=0) ist kollidierend und nicht begehbar
-    const wallX = HEDGE_MAZE_CONFIG.centerPos.x - halfW + 0.5 * HEDGE_MAZE_CONFIG.cellSize;
-    const wallZ = HEDGE_MAZE_CONFIG.centerPos.z - halfD + 0.5 * HEDGE_MAZE_CONFIG.cellSize;
-    expect(state.isPointInHedgeMaze(wallX, wallZ)).toBe(false);
-    expect(state.isCollidingWithObstacles(wallX, wallZ)).toBe(true);
-    expect(state.isWalkable(wallX, wallZ)).toBe(false);
-
-    // 5. Labyrinth-Ausgang (Westseite) und Turm-Vorplatz sind erreichbar
-    expect(state.isPointInHedgeMaze(HEDGE_MAZE_EXIT.x, HEDGE_MAZE_EXIT.z)).toBe(true);
-    expect(state.isWalkable(HEDGE_MAZE_EXIT.x, HEDGE_MAZE_EXIT.z)).toBe(true);
-    expect(state.isPointInHedgeMaze(HEDGE_MAZE_TOWER_CLEARING.x, HEDGE_MAZE_TOWER_CLEARING.z)).toBe(true);
-    expect(state.isWalkable(HEDGE_MAZE_TOWER_CLEARING.x, HEDGE_MAZE_TOWER_CLEARING.z)).toBe(true);
-
-    // 6. Heckenkollision: pushOutOfHedges schiebt die Position zuverlässig aus der Heckenwand heraus
-    const pushed = state.pushOutOfHedges(wallX, wallZ);
-    expect(state.isCollidingWithObstacles(pushed.x, pushed.z)).toBe(false);
-
-    // 7. Pforte (Wegpfosten) steht in der Wiese abseits von Weg 7
-    // Auf Höhe Z = -13.2 liegt die Mittellinie von Weg 7 bei ca. X = -15.5; die Pfosten stehen bei X = -20.6
-    expect(MAZE_GATE_POSTS_POS.x).toBeLessThan(-19.0);
-    expect(state.isPointOnPath7(MAZE_GATE_POSTS_POS.x, MAZE_GATE_POSTS_POS.z)).toBe(false);
-
-    // 8. Vorplatz-Heckenwand: Schirmt den Vorplatz nach Süden/Westen/Norden physisch ab
-    const southHedgeX = HEDGE_MAZE_TOWER_CLEARING.x;
-    const southHedgeZ = HEDGE_MAZE_TOWER_CLEARING.z + HEDGE_MAZE_TOWER_CLEARING.radius;
-    expect(state.isCollidingWithObstacles(southHedgeX, southHedgeZ)).toBe(true);
-    expect(state.isWalkable(southHedgeX, southHedgeZ)).toBe(false);
-
-    // 9. Glitch-Schutz: Spieler auf dem Turm-Vorplatz wird bei Schritten nach Süden NICHT zu Weg 6 (Wilder Jäger) teleportiert
-    state.setPlayerPosition(HEDGE_MAZE_TOWER_CLEARING.x, HEDGE_MAZE_TOWER_CLEARING.z);
-    expect(state.getPlayerPosition().x).toBeCloseTo(HEDGE_MAZE_TOWER_CLEARING.x, 1);
-    expect(state.getPlayerPosition().z).toBeCloseTo(HEDGE_MAZE_TOWER_CLEARING.z, 1);
-
-    // Versuche, weit nach Süden Richtung Weg 6 (Wilder Jäger, Z > 10) zu laufen
-    for (let step = 0; step < 10; step++) {
-      state.movePlayer(0, 1.0);
-    }
-    const finalPos = state.getPlayerPosition();
-    // Der Spieler bleibt auf dem Vorplatz geclampt (Z <= Vorplatz-Radius ~1.6) und springt niemals zu Weg 6 (Z >= 10)
-    expect(finalPos.z).toBeLessThan(2.0);
-    expect(finalPos.x).toBeLessThan(-45.0);
-    expect(state.isPointOnPath6(finalPos.x, finalPos.z)).toBe(false);
-
-    // 10. Rückweg von der Pforte zu Weg 7: Der Spieler kann schräg links (Richtung Kreuzung)
-    // über die Wiese gehen, ohne zurückzuspringen oder hängenzubleiben
-    state.setPlayerPosition(MAZE_GATE_POSTS_POS.x, MAZE_GATE_POSTS_POS.z);
-    expect(state.isWalkable(MAZE_GATE_POSTS_POS.x, MAZE_GATE_POSTS_POS.z)).toBe(true);
-
-    // Ziel: Wegpunkt 1 von Weg 7 (-11.5, -9.5), d. h. schräg links nach Nordosten (dx > 0, dz > 0)
-    const stepDx = 0.5;
-    const stepDz = 0.2; // Schräg links nach oben
-    for (let step = 0; step < 15; step++) {
-      const prevPos = state.getPlayerPosition();
-      const newPos = state.movePlayer(stepDx, stepDz);
-      // Jeder Schritt muss die Position tatsächlich vorwärts bewegen, niemals zurücksetzen
-      expect(newPos.x).toBeGreaterThanOrEqual(prevPos.x);
-      expect(newPos.z).toBeGreaterThanOrEqual(prevPos.z);
-    }
-    // Nach den Schritten hat der Spieler Weg 7 erreicht und befindet sich auf Weg 7
-    expect(state.isPointOnPath7(state.getPlayerPosition().x, state.getPlayerPosition().z)).toBe(true);
   });
 });

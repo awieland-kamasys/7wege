@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PATH_3_STREAM_POS } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface PathStreamEntity {
@@ -50,10 +50,8 @@ export function createPathStream(options?: { lazy?: boolean }): PathStreamEntity
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/rocky stream 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/rocky stream 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Skalierung: Komplett verdoppelt auf 7.2m Breite und 7.6m Länge quer über den Weg
@@ -71,9 +69,11 @@ export function createPathStream(options?: { lazy?: boolean }): PathStreamEntity
             mesh.receiveShadow = true;
             mesh.userData = { interactableType: 'stream' };
 
-            if (mesh.material && 'roughness' in mesh.material) {
-              const mat = mesh.material as THREE.MeshStandardMaterial;
-              modelMaterials.push(mat);
+            // Material einmalig klonen, damit Hover-Emissive nicht die Bachsegmente an der Wehrbrücke einfärbt
+            if (mesh.material && !Array.isArray(mesh.material) && 'roughness' in mesh.material) {
+              const clonedMat = (mesh.material as THREE.MeshStandardMaterial).clone();
+              mesh.material = clonedMat;
+              modelMaterials.push(clonedMat);
             }
             pickableMeshes.push(mesh);
           }
@@ -85,12 +85,10 @@ export function createPathStream(options?: { lazy?: boolean }): PathStreamEntity
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Steiniger Bachlauf-Modell konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

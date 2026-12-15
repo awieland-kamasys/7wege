@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
+import { createContactShadow } from '../utils/contactShadow';
 
 export interface GreyManNpcEntity {
   group: THREE.Group;
@@ -21,6 +22,17 @@ export interface GreyManNpcEntity {
 export function createGreyManNpc(options?: { loadDelayMs?: number; lazy?: boolean }): GreyManNpcEntity {
   const group = new THREE.Group();
   group.name = 'GreyManNpc';
+
+  // Minimaler, dezenter Kernschatten eng unter dem Graumännchen
+  group.add(
+    createContactShadow({
+      shape: 'round',
+      width: 0.56,
+      depth: 0.50,
+      opacity: 0.38,
+      yOffset: 0.009,
+    })
+  );
 
   // Unsichtbarer Kollisions- und Klick-Zylinder für schnelles, sofortiges Raycasting
   const hitboxMat = new THREE.MeshBasicMaterial({
@@ -45,9 +57,6 @@ export function createGreyManNpc(options?: { loadDelayMs?: number; lazy?: boolea
   fallbackGroup.add(fallbackCloak);
   group.add(fallbackGroup);
 
-  // Gespeicherte Materialien des geladenen GLB-Modells für den Hover-Leuchteffekt
-  const modelMaterials: THREE.MeshStandardMaterial[] = [];
-
   let mixer: THREE.AnimationMixer | null = null;
   let waitAction: THREE.AnimationAction | null = null;
   let bowAction: THREE.AnimationAction | null = null;
@@ -57,10 +66,8 @@ export function createGreyManNpc(options?: { loadDelayMs?: number; lazy?: boolea
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/stylized+wizard+3d+model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/stylized+wizard+3d+model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         // Skalierung: Originalmodell ist 1.00m hoch -> 1.65m für würdevolle Magier-Statur
         model.scale.setScalar(1.65);
@@ -76,13 +83,6 @@ export function createGreyManNpc(options?: { loadDelayMs?: number; lazy?: boolea
             mesh.castShadow = true;
             mesh.receiveShadow = true;
             mesh.userData = { interactableType: 'grey_man' };
-
-            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            for (const mat of mats) {
-              if (mat && 'emissive' in mat) {
-                modelMaterials.push(mat as THREE.MeshStandardMaterial);
-              }
-            }
           }
         });
 
@@ -109,12 +109,10 @@ export function createGreyManNpc(options?: { loadDelayMs?: number; lazy?: boolea
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Graumännchen-GLB konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {
@@ -186,10 +184,7 @@ export function createGreyManNpc(options?: { loadDelayMs?: number; lazy?: boolea
       group.rotation.y = Math.atan2(dx, dz);
     }
 
-    const emissiveHex = highlighted ? 0x26384a : 0x000000;
-    for (const mat of modelMaterials) {
-      mat.emissive.setHex(emissiveHex);
-    }
+    // Dezente Hervorhebung nur am schwebenden Kristall (Originaltexturen der Figur bleiben unverfälscht)
     silverCrystalMat.emissive.setHex(highlighted ? 0x8bc4f2 : 0x4d7699);
   };
 

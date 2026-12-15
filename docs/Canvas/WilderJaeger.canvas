@@ -1,130 +1,38 @@
 {
-  "nodes": [
-    {
-      "id": "hunter_root",
-      "x": 200,
-      "y": 0,
-      "width": 400,
-      "height": 180,
-      "type": "text",
-      "text": "### 🏹 Der Wilde Jäger (Start)\n\n> „Halt, Wanderer! Tritt nicht zwischen uns! Ich habe dieses Holzweibchen quer durch den Forst bis hierher verfolgt. Sie hat sich in meinen umzäunten Kräutergarten geschlichen und die seltenen Heilsalben-Kräuter gestohlen! Ein Diebstahl bleibt ein Vergehen gegen die Ordnung des Waldes!“\n\n*Hüter des Jagdreviers am Ende von Weg 6*",
-      "color": "3"
-    },
-    {
-      "id": "hunter_herbs",
-      "x": -240,
-      "y": 280,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🏹 Der Wilde Jäger\n\n> „Es sind uralte Mondschein-Kräuter, mühsam gehegt. Ohne sie kann ich meine Wundsalben für die Treiber und Hunde nicht sieden.“",
-      "color": "5"
-    },
-    {
-      "id": "hunter_poaching_argument",
-      "x": 140,
-      "y": 280,
-      "width": 330,
-      "height": 140,
-      "type": "text",
-      "text": "### 🏹 Der Wilde Jäger\n\n> „Wenn jeder nimmt, was er will, bricht die Jagdordnung zusammen. Gesetze sind der Damm gegen die Gesetzlosigkeit!“",
-      "color": "5"
-    },
-    {
-      "id": "hunter_dilemma",
-      "x": 530,
-      "y": 280,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🏹 Der Wilde Jäger (Das Urteil)\n\n> „Gesetz und Ordnung – oder Milde wegen eines kranken Waldkindes. Wie lautet dein Spruch?“",
-      "color": "2"
-    },
-    {
-      "id": "hunter_resolution_balance",
-      "x": -280,
-      "y": 530,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🏹 Wilder Jäger (Urteil: Ausgleich & Pakt)\n\n> „Ein weiser Schiedsspruch! Das Holzweibchen hilft mir im Frühjahr beim Neuanpflanzen, und sie darf die nötigen Kräuter behalten.“\n\n*(Truhenbelohnung: Pakt-Münze des Forstes)*",
-      "color": "4"
-    },
-    {
-      "id": "hunter_resolution_mercy",
-      "x": 120,
-      "y": 530,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🏹 Wilder Jäger (Urteil: Gnade vor Recht)\n\n> „Leben geht vor Gesetz. Ich stecke meine Flinte weg und gebe ihr die Kräuter freiwillig mit.“\n\n*(Truhenbelohnung: Heilsames Lebenskraut)*",
-      "color": "4"
-    },
-    {
-      "id": "hunter_resolution_law",
-      "x": 520,
-      "y": 530,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🏹 Wilder Jäger (Urteil: Strikte Ordnung)\n\n> „Recht muss Recht bleiben. Die Kräuter verbleiben im Garten, und die Regeln des Waldes werden geachtet.“\n\n*(Truhenbelohnung: Silberner Hirschorden)*",
-      "color": "4"
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge_hunter_1",
-      "fromNode": "hunter_root",
-      "fromSide": "bottom",
-      "toNode": "hunter_herbs",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "1. Welche Kräuter wirfst du ihr vor?"
-    },
-    {
-      "id": "edge_hunter_2",
-      "fromNode": "hunter_root",
-      "fromSide": "bottom",
-      "toNode": "hunter_poaching_argument",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "2. Warum wiegt die Ordnung so schwer?"
-    },
-    {
-      "id": "edge_hunter_3",
-      "fromNode": "hunter_root",
-      "fromSide": "bottom",
-      "toNode": "hunter_dilemma",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "3. Einen Schiedsspruch fällen"
-    },
-    {
-      "id": "edge_hunter_4",
-      "fromNode": "hunter_dilemma",
-      "fromSide": "bottom",
-      "toNode": "hunter_resolution_balance",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Gerechter Pakt: Hilfe gegen Kräuter"
-    },
-    {
-      "id": "edge_hunter_5",
-      "fromNode": "hunter_dilemma",
-      "fromSide": "bottom",
-      "toNode": "hunter_resolution_mercy",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Milde: Rettung des Lebens zählt"
-    },
-    {
-      "id": "edge_hunter_6",
-      "fromNode": "hunter_dilemma",
-      "fromSide": "bottom",
-      "toNode": "hunter_resolution_law",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Strenges Recht: Gesetz einhalten"
-    }
-  ]
+	"nodes":[
+		{"id":"hunter_root","x":160,"y":0,"width":460,"height":350,"type":"text","text":"### 🏹 Der Wilde Jäger (Start)\n\n> „Halt, Wanderer! Tritt nicht zwischen uns! Ich habe dieses Holzweibchen quer durch den Forst bis hierher verfolgt. Sie hat sich in meinen umzäunten Kräutergarten geschlichen und seltene Heilsalben-Kräuter gestohlen! Ein Diebstahl bleibt ein Vergehen gegen die Ordnung des Waldes!“\n\n*Hüter des Jagdreviers am Ende von Weg 6*\n@npc: wilderjaeger\n@scene: path6_jaeger\n@storyManaged: true\n@priority: 100\n@when: !flag.path6_solved","color":"3"},
+		{"id":"hunter_opt_ask_herbs","x":-340,"y":420,"width":320,"height":110,"type":"text","text":"Welche Kräuter wirfst du ihr vor, gestohlen zu haben?\n@tag: explore","color":"1"},
+		{"id":"hunter_opt_ask_order","x":230,"y":420,"width":320,"height":110,"type":"text","text":"Warum wiegt die Jagdordnung so schwer?\n@tag: explore","color":"1"},
+		{"id":"hunter_opt_ask_verdict","x":800,"y":420,"width":320,"height":110,"type":"text","text":"Ich will einen Schiedsspruch in diesem Streit fällen.\n@tag: explore","color":"1"},
+		{"id":"hunter_herbs","x":-360,"y":600,"width":360,"height":230,"type":"text","text":"### 🏹 Der Wilde Jäger\n\n> „Es sind die seltene Mondwurz und der Königs-Salbei, mühsam über viele Winter gehegt. Ohne sie kann ich keine Wundsalben für mein Jagdgespann und die Dorfleute sieden.“","color":"5"},
+		{"id":"hunter_poaching_argument","x":210,"y":600,"width":360,"height":220,"type":"text","text":"### 🏹 Der Wilde Jäger\n\n> „Wenn jeder nimmt, was ihm beliebt, bricht die Jagdordnung zusammen. Gesetze sind der Damm gegen die Willkür im Forst!“","color":"5"},
+		{"id":"hunter_opt_herbs_next","x":-340,"y":900,"width":320,"height":100,"type":"text","text":"Lass uns ein gerechtes Urteil finden.\n@tag: explore","color":"1"},
+		{"id":"hunter_opt_order_next","x":230,"y":900,"width":320,"height":100,"type":"text","text":"Ich bin bereit für meinen Schiedsspruch.\n@tag: explore","color":"1"},
+		{"id":"hunter_dilemma","x":160,"y":1070,"width":460,"height":220,"type":"text","text":"### 🏹 Der Wilde Jäger (Das Urteil)\n\n> „Gesetz und Eigentumsordnung – oder Milde wegen eines schwer verletzten Waldtieres. Wie lautet dein Schiedsspruch, Wanderer?“","color":"6"},
+		{"id":"hunter_opt_balance","x":-400,"y":1360,"width":360,"height":230,"type":"text","text":"Ein gerechter Pakt: Das Holzweibchen behält die Heilkräuter und hilft dir im Frühjahr beim Neuanpflanzen.\n@ocean: A+2, C+2, E+1\n@do: flag.path6_solved=true, flag.path6_choice=balance, complete:path6_jaeger\n@tag: decision\n@summary: An der Jagdhütte hast du einen fairen Pakt zwischen dem Wilden Jäger und dem Holzweibchen gestiftet.","color":"1"},
+		{"id":"hunter_opt_mercy","x":210,"y":1360,"width":360,"height":230,"type":"text","text":"Gnade vor Recht: Ein gerettetes Leben zählt mehr als jeder Gartenzaun – lass sie die Kräuter behalten.\n@ocean: A+2, O+1, C-1\n@do: flag.path6_solved=true, flag.path6_choice=mercy, complete:path6_jaeger\n@tag: decision\n@summary: An der Jagdhütte hast du Mitgefühl und Lebensrettung über starre Besitzregeln gestellt.","color":"1"},
+		{"id":"hunter_opt_law","x":820,"y":1360,"width":360,"height":230,"type":"text","text":"Strenges Recht: Die Ordnung des Waldes muss gewahrt bleiben – sie soll die übrigen Wurzeln zurücklegen.\n@ocean: C+2, N+1, A-1\n@do: flag.path6_solved=true, flag.path6_choice=law, complete:path6_jaeger\n@tag: decision\n@summary: An der Jagdhütte hast du strikt für Ordnung, Recht und die Unantastbarkeit des Reviers entschieden.","color":"1"},
+		{"id":"hunter_resolution_balance","x":-400,"y":1660,"width":360,"height":230,"type":"text","text":"### 🏹 Wilder Jäger (Urteil: Ausgleich & Pakt)\n\n> „Ein weiser Schiedsspruch! Das Holzweibchen hilft mir im Frühjahr beim Neuanpflanzen, und sie darf die nötigen Kräuter behalten.“\n\n*(Truhenbelohnung: Pakt-Münze des Forstes)*","color":"4"},
+		{"id":"hunter_resolution_mercy","x":210,"y":1660,"width":360,"height":230,"type":"text","text":"### 🏹 Wilder Jäger (Urteil: Gnade vor Recht)\n\n> „Leben geht vor Gesetz. Ich stecke meine Waffe weg und überlasse ihr die Heilkräuter freiwillig für das gerettete Tier.“\n\n*(Truhenbelohnung: Heilsames Lebenskraut)*","color":"4"},
+		{"id":"hunter_resolution_law","x":820,"y":1660,"width":360,"height":230,"type":"text","text":"### 🏹 Wilder Jäger (Urteil: Strikte Ordnung)\n\n> „Recht muss Recht bleiben. Die übrigen Wurzeln verbleiben im Garten, und die alten Regeln des Waldes werden geachtet.“\n\n*(Truhenbelohnung: Silberner Hirschorden)*","color":"4"},
+		{"id":"hunter_idle","x":820,"y":0,"width":400,"height":260,"type":"text","text":"### 🏹 Der Wilde Jäger (Nach Abschluss)\n\n> „Dein Spruch am Kräutergarten steht fest, Wanderer. An der Schutzhütte liegt dein Ehrenzeichen bereit.“\n\n@npc: wilderjaeger\n@priority: 10\n@repeatable: true\n@when: flag.path6_solved","color":"2"}
+	],
+	"edges":[
+		{"id":"e_hunt_r1","fromNode":"hunter_root","fromSide":"bottom","toNode":"hunter_opt_ask_herbs","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_r2","fromNode":"hunter_root","fromSide":"bottom","toNode":"hunter_opt_ask_order","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_r3","fromNode":"hunter_root","fromSide":"bottom","toNode":"hunter_opt_ask_verdict","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_o1","fromNode":"hunter_opt_ask_herbs","fromSide":"bottom","toNode":"hunter_herbs","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_o2","fromNode":"hunter_opt_ask_order","fromSide":"bottom","toNode":"hunter_poaching_argument","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_o3","fromNode":"hunter_opt_ask_verdict","fromSide":"bottom","toNode":"hunter_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_h1","fromNode":"hunter_herbs","fromSide":"bottom","toNode":"hunter_opt_herbs_next","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_h2","fromNode":"hunter_opt_herbs_next","fromSide":"bottom","toNode":"hunter_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_p1","fromNode":"hunter_poaching_argument","fromSide":"bottom","toNode":"hunter_opt_order_next","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_p2","fromNode":"hunter_opt_order_next","fromSide":"bottom","toNode":"hunter_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_d1","fromNode":"hunter_dilemma","fromSide":"bottom","toNode":"hunter_opt_balance","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_d2","fromNode":"hunter_dilemma","fromSide":"bottom","toNode":"hunter_opt_mercy","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_d3","fromNode":"hunter_dilemma","fromSide":"bottom","toNode":"hunter_opt_law","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_res1","fromNode":"hunter_opt_balance","fromSide":"bottom","toNode":"hunter_resolution_balance","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_res2","fromNode":"hunter_opt_mercy","fromSide":"bottom","toNode":"hunter_resolution_mercy","toSide":"top","toEnd":"arrow"},
+		{"id":"e_hunt_res3","fromNode":"hunter_opt_law","fromSide":"bottom","toNode":"hunter_resolution_law","toSide":"top","toEnd":"arrow"}
+	]
 }

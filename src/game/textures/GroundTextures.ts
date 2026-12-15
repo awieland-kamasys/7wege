@@ -79,16 +79,123 @@ export function createGrassTexture(presetKey: TerrainPresetKey = DEFAULT_TERRAIN
   bumpCanvas.height = size;
   const bumpCtx = bumpCanvas.getContext('2d');
 
-  // 1. Grundfläche: Waldwiesengrün
-  ctx.fillStyle = preset.grassBaseColor;
-  ctx.fillRect(0, 0, size, size);
+  // Hilfsfunktion: Hex-Farbe in RGB [0..255] zerlegen
+  const parseHexRgb = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '');
+    if (clean.length === 6) {
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    }
+    return [82, 130, 52];
+  };
 
-  if (bumpCtx) {
-    bumpCtx.fillStyle = '#808080';
-    bumpCtx.fillRect(0, 0, size, size);
+  const baseRgb = parseHexRgb(preset.grassBaseColor);
+  const darkRgb = parseHexRgb(preset.grassShadeDark);
+  const lightRgb = parseHexRgb(preset.grassShadeLight);
+  const earthRgb = parseHexRgb(preset.grassPebbleColor);
+
+  // Deterministischer Hash für 100 % periodisches, nahtloses 2D-Value-Noise (garantiert 0 Blasen & 0 Kachelnähte!)
+  const hash2D = (ix: number, iy: number, period: number, seed: number): number => {
+    const wx = ((ix % period) + period) % period;
+    const wy = ((iy % period) + period) % period;
+    let n = (wx * 374761393 + wy * 668265263 + seed * 1442695041) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+
+  const tileableValueNoise = (u: number, v: number, period: number, seed: number): number => {
+    const x = u * period;
+    const y = v * period;
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    // Quintische Smoothstep-Kurve für samtweiche Übergänge ohne Gitter-Artefakte
+    const sx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const sy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+
+    const n00 = hash2D(x0, y0, period, seed);
+    const n10 = hash2D(x0 + 1, y0, period, seed);
+    const n01 = hash2D(x0, y0 + 1, period, seed);
+    const n11 = hash2D(x0 + 1, y0 + 1, period, seed);
+
+    const nx0 = n00 + (n10 - n00) * sx;
+    const nx1 = n01 + (n11 - n01) * sx;
+    return nx0 + (nx1 - nx0) * sy;
+  };
+
+  // 1. Organisches Multi-Oktaven-FBM-Wiesenbett (Pixel-basiert, 100 % kachelnahtfrei, 0 runde Blasen!)
+  const imgData = ctx.createImageData(size, size);
+  const data = imgData.data;
+  const bumpData = bumpCtx ? bumpCtx.createImageData(size, size) : null;
+  const bPixels = bumpData ? bumpData.data : null;
+
+  for (let py = 0; py < size; py++) {
+    const v = py / size;
+    for (let px = 0; px < size; px++) {
+      const u = px / size;
+
+      // 4 nahtlose Oktaven: weiche Wiesenwellen + mittleres Graspolster + feines Graskorn
+      const n1 = tileableValueNoise(u, v, 4, 11);
+      const n2 = tileableValueNoise(u, v, 10, 29);
+      const n3 = tileableValueNoise(u, v, 24, 53);
+      const n4 = tileableValueNoise(u, v, 64, 97);
+
+      // Feine, anisotrope Grasfaser-Textur (leicht in wechselnde Richtungen geschert)
+      const fiber = tileableValueNoise(u + n2 * 0.035, v * 1.0, 96, 131);
+
+      const macro = n1 * 0.48 + n2 * 0.34 + n3 * 0.18; // 0..1 weiche Wiesen-Farbwellen
+      const detail = (n3 * 0.4 + n4 * 0.35 + fiber * 0.25) - 0.5; // -0.5..+0.5 feine Halmstruktur
+
+      // Weiche Interpolation: Schattengrün -> Basis-Sommergrün -> Sonnengrün
+      let r: number;
+      let g: number;
+      let b: number;
+      if (macro < 0.5) {
+        const t = macro * 2.0;
+        r = darkRgb[0] + (baseRgb[0] - darkRgb[0]) * t;
+        g = darkRgb[1] + (baseRgb[1] - darkRgb[1]) * t;
+        b = darkRgb[2] + (baseRgb[2] - darkRgb[2]) * t;
+      } else {
+        const t = (macro - 0.5) * 2.0;
+        r = baseRgb[0] + (lightRgb[0] - baseRgb[0]) * t;
+        g = baseRgb[1] + (lightRgb[1] - baseRgb[1]) * t;
+        b = baseRgb[2] + (lightRgb[2] - baseRgb[2]) * t;
+      }
+
+      // Dezenter, warmer Boden-Unterton in tiefsten Mulden (kein Sumpf!)
+      const earthMask = Math.max(0, 0.26 - macro) * 0.55;
+      r = r + (earthRgb[0] - r) * earthMask;
+      g = g + (earthRgb[1] - g) * earthMask;
+      b = b + (earthRgb[2] - b) * earthMask;
+
+      // Feine, natürliche Graskorn-Helligkeitsmodulation
+      const grain = 1.0 + detail * 0.24;
+      const idx = (py * size + px) * 4;
+      data[idx] = Math.max(0, Math.min(255, Math.round(r * grain)));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(g * grain)));
+      data[idx + 2] = Math.max(0, Math.min(255, Math.round(b * grain)));
+      data[idx + 3] = 255;
+
+      if (bPixels) {
+        const bv = Math.max(90, Math.min(166, Math.round(128 + detail * 56)));
+        bPixels[idx] = bv;
+        bPixels[idx + 1] = bv;
+        bPixels[idx + 2] = bv;
+        bPixels[idx + 3] = 255;
+      }
+    }
   }
 
-  // 2. Weiches Rauschen & Schattierungen für Helligkeitsvariationen
+  ctx.putImageData(imgData, 0, 0);
+  if (bumpCtx && bumpData) {
+    bumpCtx.putImageData(bumpData, 0, 0);
+  }
+
+  // 2. Zarte, gleichmäßige, kurze Gras-Feinstruktur darüber (extrem subtil -> kein Strich-/Wurm-Effekt!)
   const rng = (seed: number) => {
     let s = seed % 2147483647;
     if (s <= 0) s += 2147483646;
@@ -98,114 +205,34 @@ export function createGrassTexture(presetKey: TerrainPresetKey = DEFAULT_TERRAIN
     };
   };
   const random = rng(42);
-
-  // Größere Moos- und Schattierungsflecken
-  for (let i = 0; i < 90; i++) {
-    const cx = random() * size;
-    const cy = random() * size;
-    const r = 25 + random() * 45;
-    const isLight = random() > 0.45;
-
-    const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-    if (isLight) {
-      grad.addColorStop(0, preset.grassShadeLight);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    } else {
-      grad.addColorStop(0, preset.grassShadeDark);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wrapping über Ränder
-    if (cx - r < 0) {
-      ctx.beginPath();
-      ctx.arc(cx + size, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (cx + r > size) {
-      ctx.beginPath();
-      ctx.arc(cx - size, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (cy - r < 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy + size, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (cy + r > size) {
-      ctx.beginPath();
-      ctx.arc(cx, cy - size, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // 3. Tausende feine Grashalme & Fasern
-  const bladeCount = 6500;
   const bladeColors = preset.grassBladeColors;
 
-  ctx.lineWidth = 1.25;
-  for (let i = 0; i < bladeCount; i++) {
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.05;
+  for (let i = 0; i < 3200; i++) {
     const x = random() * size;
     const y = random() * size;
-    const len = 4 + random() * 8;
-    const angle = -Math.PI / 2 + (random() - 0.5) * 0.95;
-    const col = bladeColors[Math.floor(random() * bladeColors.length)];
+    const len = 2.5 + random() * 4.5;
+    const angle = random() * Math.PI * 2;
+    const dx = Math.cos(angle) * len;
+    const dy = Math.sin(angle) * len;
 
-    ctx.strokeStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    const endX = x + Math.cos(angle) * len;
-    const endY = y + Math.sin(angle) * len;
-    ctx.lineTo(endX, endY);
-    ctx.stroke();
+    ctx.strokeStyle = bladeColors[Math.floor(random() * bladeColors.length)];
+    ctx.globalAlpha = 0.16 + random() * 0.14;
 
-    if (bumpCtx && random() > 0.4) {
-      bumpCtx.strokeStyle = random() > 0.5 ? '#a8a8a8' : '#585858';
-      bumpCtx.lineWidth = 1.1;
-      bumpCtx.beginPath();
-      bumpCtx.moveTo(x, y);
-      bumpCtx.lineTo(endX, endY);
-      bumpCtx.stroke();
-    }
-
-    // Wrap über Rand
-    if (endX < 0) {
+    const strokeWrapped = (ox: number, oy: number) => {
       ctx.beginPath();
-      ctx.moveTo(x + size, y);
-      ctx.lineTo(endX + size, endY);
+      ctx.moveTo(x + ox, y + oy);
+      ctx.lineTo(x + ox + dx, y + oy + dy);
       ctx.stroke();
-    } else if (endX > size) {
-      ctx.beginPath();
-      ctx.moveTo(x - size, y);
-      ctx.lineTo(endX - size, endY);
-      ctx.stroke();
-    }
-    if (endY < 0) {
-      ctx.beginPath();
-      ctx.moveTo(x, y + size);
-      ctx.lineTo(endX, endY + size);
-      ctx.stroke();
-    } else if (endY > size) {
-      ctx.beginPath();
-      ctx.moveTo(x, y - size);
-      ctx.lineTo(endX, endY - size);
-      ctx.stroke();
-    }
+    };
+    strokeWrapped(0, 0);
+    if (x + dx < 0) strokeWrapped(size, 0);
+    if (x + dx > size) strokeWrapped(-size, 0);
+    if (y + dy < 0) strokeWrapped(0, size);
+    if (y + dy > size) strokeWrapped(0, -size);
   }
-
-  // 4. Feine Erdkrümel und Sandkörner
-  for (let i = 0; i < 400; i++) {
-    const sx = random() * size;
-    const sy = random() * size;
-    const sr = 0.8 + random() * 1.6;
-    ctx.fillStyle = random() > 0.6 ? preset.grassPebbleColor : '#1a2e1b';
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.globalAlpha = 1.0;
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
@@ -247,13 +274,123 @@ export function createPathTexture(presetKey: TerrainPresetKey = DEFAULT_TERRAIN_
   bumpCanvas.height = size;
   const bumpCtx = bumpCanvas.getContext('2d');
 
-  // 1. Grundfläche: Warmer Schotter-/Walderdboden
-  ctx.fillStyle = preset.pathBaseColor;
-  ctx.fillRect(0, 0, size, size);
+  // Hilfsfunktion: Hex-Farbe in RGB [0..255] zerlegen
+  const parseHexRgb = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '');
+    if (clean.length === 6) {
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    }
+    return [163, 128, 82];
+  };
 
-  if (bumpCtx) {
-    bumpCtx.fillStyle = '#808080';
-    bumpCtx.fillRect(0, 0, size, size);
+  const baseRgb = parseHexRgb(preset.pathBaseColor);
+  // Warme, tiefere Lehmerde für Mulden & feste Stellen
+  const darkRgb: [number, number, number] = [
+    Math.round(baseRgb[0] * 0.77),
+    Math.round(baseRgb[1] * 0.74),
+    Math.round(baseRgb[2] * 0.70),
+  ];
+  // Sonnige, trockenere Sandstellen
+  const lightRgb: [number, number, number] = [
+    Math.min(255, Math.round(baseRgb[0] * 1.18 + 6)),
+    Math.min(255, Math.round(baseRgb[1] * 1.15 + 5)),
+    Math.min(255, Math.round(baseRgb[2] * 1.10 + 3)),
+  ];
+
+  // 100 % periodisches 2D-Value-Noise (garantiert 0 runde Blobs & 0 Kachelnähte!)
+  const hash2D = (ix: number, iy: number, period: number, seed: number): number => {
+    const wx = ((ix % period) + period) % period;
+    const wy = ((iy % period) + period) % period;
+    let n = (wx * 374761393 + wy * 668265263 + seed * 1442695041) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+
+  const tileableValueNoise = (u: number, v: number, period: number, seed: number): number => {
+    const x = u * period;
+    const y = v * period;
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    const sx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const sy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+
+    const n00 = hash2D(x0, y0, period, seed);
+    const n10 = hash2D(x0 + 1, y0, period, seed);
+    const n01 = hash2D(x0, y0 + 1, period, seed);
+    const n11 = hash2D(x0 + 1, y0 + 1, period, seed);
+
+    const nx0 = n00 + (n10 - n00) * sx;
+    const nx1 = n01 + (n11 - n01) * sx;
+    return nx0 + (nx1 - nx0) * sy;
+  };
+
+  // 1. Organisches 4-Oktaven-FBM-Bodenbett: festgetretener Lehm-, Sand- und Walderdepfad
+  const imgData = ctx.createImageData(size, size);
+  const data = imgData.data;
+  const bumpData = bumpCtx ? bumpCtx.createImageData(size, size) : null;
+  const bPixels = bumpData ? bumpData.data : null;
+
+  for (let py = 0; py < size; py++) {
+    const v = py / size;
+    for (let px = 0; px < size; px++) {
+      const u = px / size;
+
+      const n1 = tileableValueNoise(u, v, 4, 17);
+      const n2 = tileableValueNoise(u, v, 10, 43);
+      const n3 = tileableValueNoise(u, v, 26, 79);
+      const n4 = tileableValueNoise(u, v, 72, 113);
+      // Feine, leicht geschwungene Sand-/Erdstruktur
+      const grit = tileableValueNoise(u + n1 * 0.04, v + n2 * 0.04, 52, 151);
+
+      const macro = n1 * 0.46 + n2 * 0.34 + n3 * 0.20;
+      const detail = (n3 * 0.35 + n4 * 0.40 + grit * 0.25) - 0.5;
+
+      let r: number;
+      let g: number;
+      let b: number;
+      if (macro < 0.5) {
+        const t = macro * 2.0;
+        r = darkRgb[0] + (baseRgb[0] - darkRgb[0]) * t;
+        g = darkRgb[1] + (baseRgb[1] - darkRgb[1]) * t;
+        b = darkRgb[2] + (baseRgb[2] - darkRgb[2]) * t;
+      } else {
+        const t = (macro - 0.5) * 2.0;
+        r = baseRgb[0] + (lightRgb[0] - baseRgb[0]) * t;
+        g = baseRgb[1] + (lightRgb[1] - baseRgb[1]) * t;
+        b = baseRgb[2] + (lightRgb[2] - baseRgb[2]) * t;
+      }
+
+      // Griffige, sandig-körnige Mikromodulation
+      const mod = detail * 28;
+      r += mod * 1.04;
+      g += mod * 0.94;
+      b += mod * 0.80;
+
+      const idx = (py * size + px) * 4;
+      data[idx] = Math.max(0, Math.min(255, Math.round(r)));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      data[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      data[idx + 3] = 255;
+
+      if (bPixels) {
+        const bv = Math.max(0, Math.min(255, Math.round(124 + (macro - 0.5) * 42 + detail * 68)));
+        bPixels[idx] = bv;
+        bPixels[idx + 1] = bv;
+        bPixels[idx + 2] = bv;
+        bPixels[idx + 3] = 255;
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  if (bumpCtx && bumpData) {
+    bumpCtx.putImageData(bumpData, 0, 0);
   }
 
   const rng = (seed: number) => {
@@ -264,125 +401,165 @@ export function createPathTexture(presetKey: TerrainPresetKey = DEFAULT_TERRAIN_
       return (s - 1) / 2147483646;
     };
   };
-  const random = rng(108);
+  const random = rng(317);
 
-  // 2. Sand- und Erdschattierungen
-  for (let i = 0; i < 70; i++) {
-    const cx = random() * size;
-    const cy = random() * size;
-    const r = 20 + random() * 50;
-    const isDark = random() > 0.5;
+  // Nahtloses Wrapping über alle 4 Texturkanten
+  const drawWrapped = (
+    x: number,
+    y: number,
+    pad: number,
+    drawFn: (ox: number, oy: number) => void
+  ): void => {
+    const oxList = [0];
+    if (x - pad < 0) oxList.push(size);
+    if (x + pad > size) oxList.push(-size);
 
-    const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, r);
-    if (isDark) {
-      grad.addColorStop(0, preset.pathShadeDark);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    } else {
-      grad.addColorStop(0, preset.pathShadeLight);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    const oyList = [0];
+    if (y - pad < 0) oyList.push(size);
+    if (y + pad > size) oyList.push(-size);
 
-    // Ränder wrappen
-    if (cx - r < 0) {
-      ctx.beginPath();
-      ctx.arc(cx + size, cy, r, 0, Math.PI * 2);
-      ctx.fill();
+    for (const ox of oxList) {
+      for (const oy of oyList) {
+        drawFn(ox, oy);
+      }
     }
-    if (cx + r > size) {
-      ctx.beginPath();
-      ctx.arc(cx - size, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (cy - r < 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy + size, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (cy + r > size) {
-      ctx.beginPath();
-      ctx.arc(cx, cy - size, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  };
+
+  // Preset-Steinfarben leicht mit dem Boden harmonisieren (kein Konfetti-Kontrast!)
+  const stoneRgbs = preset.pathPebbleColors.map((hex) => {
+    const [sr, sg, sb] = parseHexRgb(hex);
+    return [
+      Math.round(sr * 0.72 + baseRgb[0] * 0.28),
+      Math.round(sg * 0.72 + baseRgb[1] * 0.28),
+      Math.round(sb * 0.72 + baseRgb[2] * 0.28),
+    ] as [number, number, number];
+  });
+
+  // 2. Feiner, unregelmäßiger Sandstein- & Mineralgrus (im Lehm eingebettet, keine runden Punkte)
+  const gritCount = 950;
+  for (let i = 0; i < gritCount; i++) {
+    const gx = random() * size;
+    const gy = random() * size;
+    const gw = 1.2 + random() * 2.1;
+    const gh = 0.9 + random() * 1.6;
+    const ang = random() * Math.PI;
+    const [sr, sg, sb] = stoneRgbs[Math.floor(random() * stoneRgbs.length)];
+    const alpha = 0.42 + random() * 0.30;
+
+    drawWrapped(gx, gy, 4, (ox, oy) => {
+      ctx.save();
+      ctx.translate(gx + ox, gy + oy);
+      ctx.rotate(ang);
+      ctx.fillStyle = `rgba(${sr}, ${sg}, ${sb}, ${alpha.toFixed(2)})`;
+      ctx.fillRect(-gw * 0.5, -gh * 0.5, gw, gh);
+      ctx.restore();
+
+      if (bumpCtx) {
+        bumpCtx.fillStyle = 'rgba(175, 175, 175, 0.45)';
+        bumpCtx.fillRect(gx + ox - 0.8, gy + oy - 0.8, gw, gh);
+      }
+    });
   }
 
-  // 3. Hunderte Kieselsteine und Schotter
-  const pebbleCount = 1200;
-  const pebblePalette = preset.pathPebbleColors;
-  for (let i = 0; i < pebbleCount; i++) {
-    const px = random() * size;
-    const py = random() * size;
-    const pr = 1.0 + random() * 4.2;
-    const pebbleColor = pebblePalette[Math.floor(random() * pebblePalette.length)];
-
-    // Schlagschatten des Steins für 3D-Relief
-    ctx.fillStyle = 'rgba(32, 24, 18, 0.45)';
-    ctx.beginPath();
-    ctx.arc(px + 0.8, py + 0.8, pr, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Kieselstein
-    ctx.fillStyle = pebbleColor;
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glanzkante oben links
-    if (pr > 2.0) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.beginPath();
-      ctx.arc(px - pr * 0.3, py - pr * 0.3, pr * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Bump Map Eintrag
-    if (bumpCtx) {
-      bumpCtx.fillStyle = '#b8b8b8';
-      bumpCtx.beginPath();
-      bumpCtx.arc(px, py, pr, 0, Math.PI * 2);
-      bumpCtx.fill();
-
-      bumpCtx.fillStyle = '#484848';
-      bumpCtx.beginPath();
-      bumpCtx.arc(px + 0.8, py + 0.8, pr * 0.6, 0, Math.PI * 2);
-      bumpCtx.fill();
-    }
-
-    // Wrap über Rand
-    if (px - pr < 0) {
-      ctx.fillStyle = pebbleColor;
-      ctx.beginPath();
-      ctx.arc(px + size, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (px + pr > size) {
-      ctx.fillStyle = pebbleColor;
-      ctx.beginPath();
-      ctx.arc(px - size, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (py - pr < 0) {
-      ctx.fillStyle = pebbleColor;
-      ctx.beginPath();
-      ctx.arc(px, py + size, pr, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (py + pr > size) {
-      ctx.fillStyle = pebbleColor;
-      ctx.beginPath();
-      ctx.arc(px, py - size, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // 4. Feine Sandkörner (Noise)
-  for (let i = 0; i < 2000; i++) {
+  // 3. Vereinzelte, kleine, kantig-unregelmäßige Natursteinchen (eingebettet im Lehm, ohne Plastikglanz)
+  const stoneCount = 135;
+  for (let i = 0; i < stoneCount; i++) {
     const sx = random() * size;
     const sy = random() * size;
-    const light = random() > 0.5;
-    ctx.fillStyle = light ? 'rgba(215, 195, 165, 0.35)' : 'rgba(55, 42, 30, 0.35)';
-    ctx.fillRect(sx, sy, 1.2, 1.2);
+    const baseRad = 1.8 + Math.pow(random(), 1.4) * 3.0;
+    const stretch = 0.65 + random() * 0.55;
+    const rot = random() * Math.PI * 2;
+    const corners = 5 + Math.floor(random() * 2); // 5- bis 6-eckiger unregelmäßiger Naturstein
+    const [sr, sg, sb] = stoneRgbs[Math.floor(random() * stoneRgbs.length)];
+
+    const pts: Array<[number, number]> = [];
+    for (let c = 0; c < corners; c++) {
+      const a = (c / corners) * Math.PI * 2 + (random() - 0.5) * 0.45;
+      const rad = baseRad * (0.72 + random() * 0.45);
+      const lx = Math.cos(a) * rad;
+      const ly = Math.sin(a) * rad * stretch;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      pts.push([lx * cosR - ly * sinR, lx * sinR + ly * cosR]);
+    }
+
+    const traceStone = (targetCtx: CanvasRenderingContext2D, ox: number, oy: number, dx = 0, dy = 0) => {
+      targetCtx.beginPath();
+      targetCtx.moveTo(sx + ox + dx + pts[0][0], sy + oy + dy + pts[0][1]);
+      for (let c = 1; c < pts.length; c++) {
+        targetCtx.lineTo(sx + ox + dx + pts[c][0], sy + oy + dy + pts[c][1]);
+      }
+      targetCtx.closePath();
+    };
+
+    drawWrapped(sx, sy, baseRad + 3, (ox, oy) => {
+      // Weiche, erdige Einbettungs-Kontur (kein hartes Schwarz)
+      traceStone(ctx, ox, oy, 0.7, 0.7);
+      ctx.fillStyle = 'rgba(54, 38, 24, 0.34)';
+      ctx.fill();
+
+      // Matte Naturstein-Oberfläche
+      traceStone(ctx, ox, oy);
+      ctx.fillStyle = `rgb(${sr}, ${sg}, ${sb})`;
+      ctx.fill();
+
+      // Ganz zarte, matte Kantenaufhellung (kein weißer Glanzpunkt!)
+      ctx.strokeStyle = 'rgba(248, 238, 218, 0.16)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+
+      if (bumpCtx) {
+        traceStone(bumpCtx, ox, oy);
+        bumpCtx.fillStyle = 'rgba(196, 196, 196, 0.72)';
+        bumpCtx.fill();
+      }
+    });
+  }
+
+  // 4. Herabgefallene Fichtennadeln & winzige Rinden-/Zweigsplitter (authentischer Waldwanderweg!)
+  const needleCount = 260;
+  for (let i = 0; i < needleCount; i++) {
+    const nx = random() * size;
+    const ny = random() * size;
+    const len = 3.5 + random() * 7.0;
+    const ang = random() * Math.PI * 2;
+    const dx = Math.cos(ang) * len;
+    const dy = Math.sin(ang) * len;
+    const r = random();
+
+    let col: string;
+    let lw: number;
+    if (r > 0.62) {
+      // Trockene, warme Fichtennadel
+      col = 'rgba(124, 82, 44, 0.56)';
+      lw = 0.9;
+    } else if (r > 0.22) {
+      // Dunklere Kiefernnadel / feines Zweiglein
+      col = 'rgba(84, 54, 30, 0.52)';
+      lw = 1.0;
+    } else {
+      // Winziger Rindensplitter
+      col = 'rgba(104, 68, 38, 0.58)';
+      lw = 1.4;
+    }
+
+    drawWrapped(nx + dx * 0.5, ny + dy * 0.5, len + 2, (ox, oy) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(nx + ox, ny + oy);
+      ctx.lineTo(nx + ox + dx, ny + oy + dy);
+      ctx.stroke();
+    });
+  }
+
+  // 5. Feine Sand- & Erdkörnung für griffige Schärfe im gleichen Finish wie Wiese und Baumrinde
+  for (let i = 0; i < 2400; i++) {
+    const sx = random() * size;
+    const sy = random() * size;
+    const light = random() > 0.48;
+    ctx.fillStyle = light ? 'rgba(222, 198, 162, 0.28)' : 'rgba(66, 46, 28, 0.26)';
+    ctx.fillRect(sx, sy, 1.1, 1.1);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -616,28 +793,19 @@ export function createBarkTexture(): { map: THREE.CanvasTexture | null; bumpMap:
     return { map: null, bumpMap: null };
   }
 
-  const width = 512;
-  const height = 512;
+  const size = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return { map: null, bumpMap: null };
 
   const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = width;
-  bumpCanvas.height = height;
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
   const bumpCtx = bumpCanvas.getContext('2d');
 
-  // 1. Grundfarbe: Warmes, sonniges Kiefern- und Fichtenborkenbraun (nicht zu dunkel)
-  ctx.fillStyle = '#825f44';
-  ctx.fillRect(0, 0, width, height);
-
-  if (bumpCtx) {
-    bumpCtx.fillStyle = '#808080';
-    bumpCtx.fillRect(0, 0, width, height);
-  }
-
+  // Deterministischer PRNG im gleichen Stil wie createPineFoliageTexture
   const rng = (seed: number) => {
     let s = seed % 2147483647;
     if (s <= 0) s += 2147483646;
@@ -646,159 +814,233 @@ export function createBarkTexture(): { map: THREE.CanvasTexture | null; bumpMap:
       return (s - 1) / 2147483646;
     };
   };
-  const random = rng(108);
+  const random = rng(419);
 
-  // Sanfte Helligkeitswolken für lebendige Holzschattierungen
-  for (let i = 0; i < 45; i++) {
-    const cx = random() * width;
-    const cy = random() * height;
-    const rad = 25 + random() * 55;
-    const isLighter = random() > 0.40;
-    ctx.fillStyle = isLighter ? 'rgba(165, 128, 96, 0.28)' : 'rgba(92, 65, 45, 0.25)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Hilfsfunktion: zeichnet jede Form/Linie nahtlos über alle 4 Texturkanten (0 Kachelnähte!)
+  const drawWrapped = (
+    x: number,
+    y: number,
+    padX: number,
+    padY: number,
+    drawFn: (ox: number, oy: number) => void
+  ): void => {
+    const oxList = [0];
+    if (x - padX < 0) oxList.push(size);
+    if (x + padX > size) oxList.push(-size);
 
-  // 2. Feine vertikale Holzfasern (schmale Stränge in warmen Brauntönen)
-  for (let x = 0; x < width; x += 1.5 + random() * 2.5) {
-    const strandWidth = 1.0 + random() * 2.0;
-    const isDark = random() > 0.45;
-    const alpha = isDark ? 0.12 + random() * 0.18 : 0.10 + random() * 0.16;
-    ctx.fillStyle = isDark
-      ? `rgba(75, 52, 36, ${alpha})`
-      : `rgba(175, 138, 105, ${alpha})`;
+    const oyList = [0];
+    if (y - padY < 0) oyList.push(size);
+    if (y + padY > size) oyList.push(-size);
 
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    let curX = x;
-    for (let y = 0; y <= height; y += 16) {
-      curX += (random() - 0.5) * 2.0;
-      ctx.lineTo(curX, y);
-    }
-    ctx.lineTo(curX + strandWidth, height);
-    for (let y = height; y >= 0; y -= 16) {
-      curX += (random() - 0.5) * 2.0;
-      ctx.lineTo(curX + strandWidth, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-
-    if (bumpCtx) {
-      bumpCtx.fillStyle = isDark ? 'rgba(65, 65, 65, 0.25)' : 'rgba(195, 195, 195, 0.20)';
-      bumpCtx.beginPath();
-      bumpCtx.moveTo(x, 0);
-      curX = x;
-      for (let y = 0; y <= height; y += 16) {
-        curX += (random() - 0.5) * 2.0;
-        bumpCtx.lineTo(curX, y);
+    for (const ox of oxList) {
+      for (const oy of oyList) {
+        drawFn(ox, oy);
       }
-      bumpCtx.lineTo(curX + strandWidth, height);
-      for (let y = height; y >= 0; y -= 16) {
-        curX += (random() - 0.5) * 2.0;
-        bumpCtx.lineTo(curX + strandWidth, y);
+    }
+  };
+
+  // 1. Warme, satte Grundborke (handgemalter Fichtenwald-Stil passend zur Nadelkrone)
+  ctx.fillStyle = '#8c5d3b';
+  ctx.fillRect(0, 0, size, size);
+
+  if (bumpCtx) {
+    bumpCtx.fillStyle = '#7e7e7e';
+    bumpCtx.fillRect(0, 0, size, size);
+  }
+
+  // 2. Schmale, überlappende, gestochen scharfe Fichtenborken-Schuppen (kein Airbrush, keine runden Kork-Kacheln)
+  const scaleColors = ['#784e30', '#8b5d3b', '#9f6d46', '#b07c52', '#956440'];
+  const scaleCount = 460;
+  for (let i = 0; i < scaleCount; i++) {
+    const cx = random() * size;
+    const cy = random() * size;
+    const w = 7 + random() * 11;
+    const h = 30 + random() * 48;
+    const halfW = w * 0.5;
+    const halfH = h * 0.5;
+    const lean = (random() - 0.5) * 3.5;
+    const pinchTop = 0.35 + random() * 0.35;
+    const pinchBot = 0.35 + random() * 0.35;
+    const fillCol = scaleColors[Math.floor(random() * scaleColors.length)];
+    const bumpLvl = Math.round(135 + random() * 68);
+
+    const tracePlate = (targetCtx: CanvasRenderingContext2D, ox: number, oy: number) => {
+      const px = cx + ox;
+      const py = cy + oy;
+      targetCtx.beginPath();
+      targetCtx.moveTo(px + lean - halfW * pinchTop, py - halfH);
+      targetCtx.lineTo(px + lean + halfW * pinchTop, py - halfH + 2);
+      targetCtx.lineTo(px + halfW, py - halfH * 0.25);
+      targetCtx.lineTo(px + halfW * 0.92, py + halfH * 0.35);
+      targetCtx.lineTo(px - lean + halfW * pinchBot, py + halfH);
+      targetCtx.lineTo(px - lean - halfW * pinchBot, py + halfH - 2);
+      targetCtx.lineTo(px - halfW, py + halfH * 0.25);
+      targetCtx.lineTo(px - halfW * 0.92, py - halfH * 0.35);
+      targetCtx.closePath();
+    };
+
+    drawWrapped(cx, cy, halfW + 6, halfH + 6, (ox, oy) => {
+      // Schuppenfläche
+      tracePlate(ctx, ox, oy);
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+
+      // Scharfe, feine dunkle Schattenkante links/unten
+      ctx.strokeStyle = 'rgba(60, 36, 20, 0.72)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx + ox + lean - halfW * pinchTop, cy + oy - halfH);
+      ctx.lineTo(cx + ox - halfW * 0.92, cy + oy - halfH * 0.35);
+      ctx.lineTo(cx + ox - halfW, cy + oy + halfH * 0.25);
+      ctx.lineTo(cx + ox - lean - halfW * pinchBot, cy + oy + halfH - 2);
+      ctx.lineTo(cx + ox - lean + halfW * pinchBot, cy + oy + halfH);
+      ctx.stroke();
+
+      // Feine, sonnige Lichtkante rechts/oben
+      ctx.strokeStyle = 'rgba(208, 162, 114, 0.52)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(cx + ox + lean + halfW * pinchTop, cy + oy - halfH + 2);
+      ctx.lineTo(cx + ox + halfW, cy + oy - halfH * 0.25);
+      ctx.lineTo(cx + ox + halfW * 0.92, cy + oy + halfH * 0.35);
+      ctx.stroke();
+
+      if (bumpCtx) {
+        tracePlate(bumpCtx, ox, oy);
+        bumpCtx.fillStyle = `rgb(${bumpLvl}, ${bumpLvl}, ${bumpLvl})`;
+        bumpCtx.fill();
+        bumpCtx.strokeStyle = 'rgba(42, 42, 42, 0.75)';
+        bumpCtx.lineWidth = 1.2;
+        bumpCtx.stroke();
       }
-      bumpCtx.closePath();
-      bumpCtx.fill();
+    });
+  }
+
+  // 3. Scharfe, feine vertikale Rindenrisse (knackige Längsfurchen mit Lichtkante)
+  const crackCount = 260;
+  for (let i = 0; i < crackCount; i++) {
+    const x0 = random() * size;
+    const y0 = random() * size;
+    const len = 26 + random() * 54;
+    const midDx = (random() - 0.5) * 4.5;
+    const endDx = (random() - 0.5) * 5.0;
+    const lw = 1.0 + random() * 0.8;
+
+    drawWrapped(x0 + endDx * 0.5, y0 + len * 0.5, 10, len * 0.5 + 4, (ox, oy) => {
+      const px = x0 + ox;
+      const py = y0 + oy;
+
+      ctx.strokeStyle = 'rgba(54, 32, 18, 0.80)';
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.quadraticCurveTo(px + midDx, py + len * 0.5, px + endDx, py + len);
+      ctx.stroke();
+
+      // Feiner warmer Rand direkt neben dem Riss
+      ctx.strokeStyle = 'rgba(206, 158, 110, 0.48)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(px + lw + 0.5, py + 1);
+      ctx.quadraticCurveTo(px + midDx + lw + 0.5, py + len * 0.5, px + endDx + lw + 0.5, py + len - 1);
+      ctx.stroke();
+
+      if (bumpCtx) {
+        bumpCtx.strokeStyle = 'rgba(28, 28, 28, 0.82)';
+        bumpCtx.lineWidth = lw + 0.3;
+        bumpCtx.beginPath();
+        bumpCtx.moveTo(px, py);
+        bumpCtx.quadraticCurveTo(px + midDx, py + len * 0.5, px + endDx, py + len);
+        bumpCtx.stroke();
+      }
+    });
+  }
+
+  // 4. Dichte, gestochen scharfe vertikale Holzfaser-Pinselstriche (analoge Strichschärfe zu den Fichtennadeln!)
+  const fiberCount = 1500;
+  for (let i = 0; i < fiberCount; i++) {
+    const fx = random() * size;
+    const fy = random() * size;
+    const flen = 9 + random() * 20;
+    const fdx = (random() - 0.5) * 2.2;
+    const r = random();
+
+    let strokeCol: string;
+    let bumpCol: string;
+    if (r > 0.64) {
+      // Sonnige Faser-Spitze
+      strokeCol = 'rgba(202, 154, 106, 0.68)';
+      bumpCol = 'rgba(215, 215, 215, 0.55)';
+    } else if (r > 0.28) {
+      // Mittlere warme Borkenfaser
+      strokeCol = 'rgba(134, 88, 54, 0.72)';
+      bumpCol = 'rgba(155, 155, 155, 0.45)';
+    } else {
+      // Dunkle Faser-Rille
+      strokeCol = 'rgba(72, 44, 26, 0.70)';
+      bumpCol = 'rgba(65, 65, 65, 0.55)';
     }
+
+    drawWrapped(fx, fy + flen * 0.5, 4, flen * 0.5 + 2, (ox, oy) => {
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(fx + ox, fy + oy);
+      ctx.lineTo(fx + ox + fdx, fy + oy + flen);
+      ctx.stroke();
+
+      if (bumpCtx) {
+        bumpCtx.strokeStyle = bumpCol;
+        bumpCtx.lineWidth = 1.1;
+        bumpCtx.beginPath();
+        bumpCtx.moveTo(fx + ox, fy + oy);
+        bumpCtx.lineTo(fx + ox + fdx, fy + oy + flen);
+        bumpCtx.stroke();
+      }
+    });
   }
 
-  // 3. Natürliche Rindenfurchen (weiche Holzrisse, keine tiefschwarzen Klüfte)
-  for (let i = 0; i < 80; i++) {
-    const fx = random() * width;
-    const fy = random() * (height - 40);
-    const flen = 30 + random() * 75;
-    const fw = 1.0 + random() * 1.6;
+  // 5. Kurze, knackige Querkanten der Fichtenborken-Schuppen
+  const crossCount = 340;
+  for (let i = 0; i < crossCount; i++) {
+    const rx = random() * size;
+    const ry = random() * size;
+    const rlen = 5 + random() * 11;
+    const rdy = (random() - 0.5) * 2.4;
 
-    // Sanfte Rindenfurche
-    ctx.strokeStyle = 'rgba(52, 35, 24, 0.42)';
-    ctx.lineWidth = fw;
-    ctx.beginPath();
-    ctx.moveTo(fx, fy);
-    ctx.bezierCurveTo(
-      fx + (random() - 0.5) * 4, fy + flen * 0.33,
-      fx + (random() - 0.5) * 4, fy + flen * 0.66,
-      fx + (random() - 0.5) * 3, fy + flen
-    );
-    ctx.stroke();
+    drawWrapped(rx + rlen * 0.5, ry, rlen * 0.5 + 2, 4, (ox, oy) => {
+      ctx.strokeStyle = 'rgba(64, 38, 22, 0.62)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(rx + ox, ry + oy);
+      ctx.lineTo(rx + ox + rlen, ry + oy + rdy);
+      ctx.stroke();
 
-    // Warme Kantenaufhellung
-    ctx.strokeStyle = 'rgba(195, 158, 122, 0.25)';
-    ctx.lineWidth = fw * 0.7;
-    ctx.beginPath();
-    ctx.moveTo(fx + fw + 0.5, fy);
-    ctx.bezierCurveTo(
-      fx + fw + 0.5 + (random() - 0.5) * 4, fy + flen * 0.33,
-      fx + fw + 0.5 + (random() - 0.5) * 4, fy + flen * 0.66,
-      fx + fw + 0.5 + (random() - 0.5) * 3, fy + flen
-    );
-    ctx.stroke();
+      ctx.strokeStyle = 'rgba(200, 154, 108, 0.38)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(rx + ox, ry + oy + 1.1);
+      ctx.lineTo(rx + ox + rlen, ry + oy + rdy + 1.1);
+      ctx.stroke();
 
-    if (bumpCtx) {
-      bumpCtx.strokeStyle = 'rgba(40, 40, 40, 0.5)';
-      bumpCtx.lineWidth = fw;
-      bumpCtx.beginPath();
-      bumpCtx.moveTo(fx, fy);
-      bumpCtx.bezierCurveTo(
-        fx + (random() - 0.5) * 4, fy + flen * 0.33,
-        fx + (random() - 0.5) * 4, fy + flen * 0.66,
-        fx + (random() - 0.5) * 3, fy + flen
-      );
-      bumpCtx.stroke();
-
-      bumpCtx.strokeStyle = 'rgba(205, 205, 205, 0.35)';
-      bumpCtx.lineWidth = fw * 0.7;
-      bumpCtx.beginPath();
-      bumpCtx.moveTo(fx + fw + 0.5, fy);
-      bumpCtx.bezierCurveTo(
-        fx + fw + 0.5 + (random() - 0.5) * 4, fy + flen * 0.33,
-        fx + fw + 0.5 + (random() - 0.5) * 4, fy + flen * 0.66,
-        fx + fw + 0.5 + (random() - 0.5) * 3, fy + flen
-      );
-      bumpCtx.stroke();
-    }
+      if (bumpCtx) {
+        bumpCtx.strokeStyle = 'rgba(48, 48, 48, 0.60)';
+        bumpCtx.lineWidth = 1.0;
+        bumpCtx.beginPath();
+        bumpCtx.moveTo(rx + ox, ry + oy);
+        bumpCtx.lineTo(rx + ox + rlen, ry + oy + rdy);
+        bumpCtx.stroke();
+      }
+    });
   }
 
-  // 4. Feine Fichtenborkenschuppen (horizontale Plättchen)
-  for (let i = 0; i < 90; i++) {
-    const rx = random() * width;
-    const ry = random() * height;
-    const rlen = 8 + random() * 16;
-    ctx.strokeStyle = 'rgba(56, 38, 26, 0.35)';
-    ctx.lineWidth = 1.0;
-    ctx.beginPath();
-    ctx.moveTo(rx, ry);
-    ctx.lineTo(rx + rlen, ry + (random() - 0.5) * 2.0);
-    ctx.stroke();
-
-    if (bumpCtx) {
-      bumpCtx.strokeStyle = 'rgba(50, 50, 50, 0.35)';
-      bumpCtx.lineWidth = 1.0;
-      bumpCtx.beginPath();
-      bumpCtx.moveTo(rx, ry);
-      bumpCtx.lineTo(rx + rlen, ry + (random() - 0.5) * 2.0);
-      bumpCtx.stroke();
-    }
-  }
-
-  // 5. Zarte Waldmoos- und Flechten-Nuancen (natürlicher Baumstamm-Charakter)
-  for (let i = 0; i < 65; i++) {
-    const mx = random() * width;
-    const my = random() * height;
-    const mRad = 3 + random() * 8;
-    ctx.fillStyle = 'rgba(92, 108, 80, 0.16)';
-    ctx.beginPath();
-    ctx.arc(mx, my, mRad, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 6. Feine Rindenkörnung
-  for (let i = 0; i < 2400; i++) {
-    const nx = random() * width;
-    const ny = random() * height;
-    const isLight = random() > 0.55;
-    ctx.fillStyle = isLight ? 'rgba(150, 115, 82, 0.22)' : 'rgba(35, 22, 14, 0.22)';
-    ctx.fillRect(nx, ny, 1.0, 1.0);
+  // 6. Knackige Rinden-Feinkörnung (exakt derselbe gemalte Finish wie bei createPineFoliageTexture!)
+  for (let i = 0; i < 3200; i++) {
+    const nx = random() * size;
+    const ny = random() * size;
+    const isLight = random() > 0.52;
+    ctx.fillStyle = isLight ? 'rgba(202, 156, 108, 0.36)' : 'rgba(58, 34, 19, 0.36)';
+    ctx.fillRect(nx, ny, 1.2, 1.2);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -1020,8 +1262,8 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
   bumpCanvas.height = size;
   const bumpCtx = bumpCanvas.getContext('2d');
 
-  // 1. Grundfläche: Kühles, tiefes Waldtannengrün (deutlich kühler und nadeliger als die Sommerwiese)
-  ctx.fillStyle = '#1c452b';
+  // 1. Grundfläche: Warmes, sattes, freundliches Sommer-Fichtengrün (hebt sich plastisch von der helleren Wiese ab)
+  ctx.fillStyle = '#33632e';
   ctx.fillRect(0, 0, size, size);
 
   if (bumpCtx) {
@@ -1039,18 +1281,18 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
   };
   const random = rng(888);
 
-  // 2. Horizontale Astquirl-Stockwerke (6 Etagen mit Astschatten)
+  // 2. Horizontale Astquirl-Stockwerke (6 Etagen mit weichem Astschatten)
   const tierCount = 6;
   const tierHeight = size / tierCount;
   for (let t = 0; t < tierCount; t++) {
     const tierY = t * tierHeight;
 
-    // Tiefer Schatten unter der Astetage
-    const shadowGrad = ctx.createLinearGradient(0, tierY + tierHeight * 0.55, 0, tierY + tierHeight);
-    shadowGrad.addColorStop(0, 'rgba(12, 28, 16, 0.0)');
-    shadowGrad.addColorStop(1, 'rgba(10, 24, 14, 0.65)');
+    // Weicher, warmer Schatten unter der Astetage (kein Absaufen ins Schwarze)
+    const shadowGrad = ctx.createLinearGradient(0, tierY + tierHeight * 0.58, 0, tierY + tierHeight);
+    shadowGrad.addColorStop(0, 'rgba(24, 52, 22, 0.0)');
+    shadowGrad.addColorStop(1, 'rgba(20, 44, 18, 0.40)');
     ctx.fillStyle = shadowGrad;
-    ctx.fillRect(0, tierY + tierHeight * 0.55, size, tierHeight * 0.45);
+    ctx.fillRect(0, tierY + tierHeight * 0.58, size, tierHeight * 0.42);
 
     if (bumpCtx) {
       const bGrad = bumpCtx.createLinearGradient(0, tierY, 0, tierY + tierHeight);
@@ -1070,7 +1312,7 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
       const branchLen = 22 + random() * 32;
       const angle = (random() - 0.5) * 0.35;
 
-      ctx.strokeStyle = 'rgba(72, 46, 28, 0.85)';
+      ctx.strokeStyle = 'rgba(98, 66, 38, 0.78)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(startX, baseY);
@@ -1088,7 +1330,7 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
     }
   }
 
-  // 4. Dichte fächerförmige Nadelkämme (kammartige Fichten- und Tannennadeln)
+  // 4. Dichte fächerförmige Nadelkämme (warme, lebendige Fichtennadeln)
   const needleGroupCount = 220;
   for (let i = 0; i < needleGroupCount; i++) {
     const bx = random() * size;
@@ -1108,17 +1350,17 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
       const r = random();
       let color: string;
       let bumpColor: string;
-      if (r > 0.65) {
-        // Frischer Nadelkamm mit sonnigem Wachsglanz (kühles Nadelgrün)
-        color = 'rgba(105, 195, 135, 0.95)';
+      if (r > 0.62) {
+        // Frischer, sonniger Maitrieb-Nadelkamm (warmes Waldgrün)
+        color = 'rgba(118, 174, 74, 0.94)';
         bumpColor = 'rgba(240, 240, 240, 0.8)';
-      } else if (r > 0.28) {
-        // Kräftiges Tannengrün
-        color = 'rgba(48, 115, 68, 0.92)';
+      } else if (r > 0.26) {
+        // Sattes, warmes Fichtengrün
+        color = 'rgba(66, 124, 54, 0.92)';
         bumpColor = 'rgba(185, 185, 185, 0.6)';
       } else {
-        // Nadelunterseite / Schatten
-        color = 'rgba(22, 58, 34, 0.88)';
+        // Weiche Nadelunterseite
+        color = 'rgba(38, 78, 32, 0.85)';
         bumpColor = 'rgba(50, 50, 50, 0.6)';
       }
 
@@ -1140,12 +1382,12 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
     }
   }
 
-  // 5. Silbrige Nadelspitzen für echten Tannengrund
+  // 5. Sonnige Nadelspitzen für warmen, lebendigen Fichtenwald
   for (let i = 0; i < 600; i++) {
     const sx = random() * size;
     const sy = random() * size;
     const slen = 3 + random() * 6;
-    ctx.strokeStyle = 'rgba(135, 218, 160, 0.65)';
+    ctx.strokeStyle = 'rgba(142, 192, 88, 0.58)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(sx, sy);
@@ -1157,8 +1399,8 @@ export function createPineFoliageTexture(): { map: THREE.CanvasTexture | null; b
   for (let i = 0; i < 2000; i++) {
     const nx = random() * size;
     const ny = random() * size;
-    const isLight = random() > 0.55;
-    ctx.fillStyle = isLight ? 'rgba(125, 205, 150, 0.38)' : 'rgba(18, 48, 28, 0.4)';
+    const isLight = random() > 0.52;
+    ctx.fillStyle = isLight ? 'rgba(132, 184, 84, 0.36)' : 'rgba(32, 66, 28, 0.32)';
     ctx.fillRect(nx, ny, 1.2, 1.2);
   }
 
@@ -1830,8 +2072,8 @@ export function createWoodGrainTexture(): { map: THREE.CanvasTexture | null; bum
   bumpCanvas.height = size;
   const bumpCtx = bumpCanvas.getContext('2d');
 
-  // 1. Grundfarbe: Warmes Naturholz
-  ctx.fillStyle = '#55361f';
+  // 1. Grundfarbe: Warmes, mittelhelles Naturholz (Eiche/Fichte, harmonisch zu Hütte & Bäumen)
+  ctx.fillStyle = '#a87749';
   ctx.fillRect(0, 0, size, size);
 
   if (bumpCtx) {
@@ -1854,8 +2096,8 @@ export function createWoodGrainTexture(): { map: THREE.CanvasTexture | null; bum
   for (let r = 0; r < ringCount; r++) {
     const baseX = (r / ringCount) * size;
     const isDarkRing = r % 2 === 0;
-    const ringColor = isDarkRing ? 'rgba(56, 32, 16, 0.42)' : 'rgba(125, 82, 45, 0.38)';
-    const bumpVal = isDarkRing ? '#505050' : '#b0b0b0';
+    const ringColor = isDarkRing ? 'rgba(112, 72, 38, 0.36)' : 'rgba(198, 152, 102, 0.38)';
+    const bumpVal = isDarkRing ? '#585858' : '#b2b2b2';
 
     ctx.strokeStyle = ringColor;
     ctx.lineWidth = 4.5 + Math.sin(r * 1.3) * 2.2;
@@ -1899,7 +2141,7 @@ export function createWoodGrainTexture(): { map: THREE.CanvasTexture | null; bum
     const isDark = random() > 0.48;
     const alpha = 0.08 + random() * 0.16;
 
-    ctx.strokeStyle = isDark ? `rgba(38, 20, 10, ${alpha})` : `rgba(145, 96, 55, ${alpha * 0.9})`;
+    ctx.strokeStyle = isDark ? `rgba(92, 58, 30, ${alpha})` : `rgba(212, 168, 118, ${alpha * 0.9})`;
     ctx.lineWidth = 0.9 + random() * 1.1;
     ctx.beginPath();
     ctx.moveTo(fx, fy);
@@ -1907,7 +2149,7 @@ export function createWoodGrainTexture(): { map: THREE.CanvasTexture | null; bum
     ctx.stroke();
 
     if (bumpCtx) {
-      bumpCtx.strokeStyle = isDark ? '#404040' : '#c8c8c8';
+      bumpCtx.strokeStyle = isDark ? '#484848' : '#c8c8c8';
       bumpCtx.lineWidth = ctx.lineWidth;
       bumpCtx.beginPath();
       bumpCtx.moveTo(fx, fy);
@@ -1919,6 +2161,7 @@ export function createWoodGrainTexture(): { map: THREE.CanvasTexture | null; bum
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
 
   let bumpTexture: THREE.CanvasTexture | null = null;

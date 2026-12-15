@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PATH_1_BOULDER_POS } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface PathBoulderEntity {
@@ -78,10 +78,8 @@ export function createPathBoulder(options?: { lazy?: boolean }): PathBoulderEnti
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/mossy rock boulder 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/mossy rock boulder 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Skalierung: Felsbrocken auf 3.4m Breite vergrößern, um den Pfad massiv zu sperren
@@ -114,12 +112,10 @@ export function createPathBoulder(options?: { lazy?: boolean }): PathBoulderEnti
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Moosfelsen-Modell konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

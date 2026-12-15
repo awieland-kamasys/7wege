@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { createSandstoneWallTexture } from '../textures/GroundTextures';
 import { disposeObject3D } from '../utils/threeUtils';
 
@@ -80,10 +80,8 @@ export function createClosedGate(
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/ornate gate 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/ornate gate 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Gleichmäßiges Upscaling auf majestätische Portalgröße
@@ -123,16 +121,13 @@ export function createClosedGate(
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Ornate-Gate-GLB konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
 
-    chestLoader.load(
-      '/assets/models/treasure chest 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/treasure chest 3d model.glb')
+      .then((gltf) => {
         const chestModel = gltf.scene;
         chestModel.scale.setScalar(1.35);
         chestModel.updateMatrixWorld(true);
@@ -152,12 +147,10 @@ export function createClosedGate(
         });
 
         chestGroup.add(chestModel);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Schatztruhe hinter dem Tor konnte nicht geladen werden:', err);
-      }
-    );
+      });
   };
 
   // 3. Geheimnisvolle Schatztruhe direkt hinter dem Tor
@@ -165,8 +158,6 @@ export function createClosedGate(
   chestGroup.name = 'GateTreasureChest';
   chestGroup.position.set(0, 0, -2.6); // 2.6m hinter dem Tor
   chestGroup.rotation.y = 0.12; // leicht malerisch gedreht
-
-  const chestLoader = new GLTFLoader();
 
   if (!options?.lazy) {
     startLoad();

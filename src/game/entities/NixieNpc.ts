@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface NixieNpcEntity {
@@ -64,19 +64,15 @@ export function createNixieNpc(
   fallback.add(fallbackMesh);
   modelGroup.add(fallback);
 
-  const mermaidMaterials: THREE.MeshStandardMaterial[] = [];
-
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
     const mermaidUrl = '/assets/models/mermaid.glb';
 
-    loader.load(
-      mermaidUrl,
-      (gltf) => {
+    loadCachedGltf(mermaidUrl)
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Auf natürliche Lebensgröße skalieren (Höhe ca. 2.0m)
@@ -98,7 +94,6 @@ export function createNixieNpc(
               const mat = mesh.material as THREE.MeshStandardMaterial;
               mat.roughness = 0.65;
               mat.metalness = 0.15;
-              mermaidMaterials.push(mat);
             }
 
             if (onMeshLoaded) {
@@ -110,12 +105,10 @@ export function createNixieNpc(
         modelGroup.remove(fallback);
         disposeObject3D(fallback);
         modelGroup.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Meerjungfrauen-Modell mermaid.glb konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {
@@ -150,13 +143,9 @@ export function createNixieNpc(
       group.rotation.y = Math.atan2(dx, dz);
     }
 
-    // Hover- und Dialog-Highlighting
-    const highlightGlow = highlighted ? 0x1f5c54 : 0x000000;
-    for (const mat of mermaidMaterials) {
-      mat.emissive.setHex(highlightGlow);
-    }
+    // Dezente Hervorhebung nur am Kristall (Originaltexturen der Nixe bleiben unverfälscht)
     indicatorMat.emissive.setHex(highlighted ? 0x8afff6 : 0x1ca89c);
-    nixieLight.intensity = highlighted ? 1.6 : 1.1;
+    nixieLight.intensity = highlighted ? 1.4 : 1.1;
   };
 
   return { group, update, loadModel: startLoad };

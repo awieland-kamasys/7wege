@@ -62,14 +62,15 @@ export class QuestSystem {
 
     const clearedCount = [!b1, !b2, !b3, !b4, !b5, !b6].filter(Boolean).length;
 
-    // 2. Erledigte Wegequests anhand der Dialoge
-    const comp1 = dialogue.isDialogueCompleted('grey_root');
-    const comp2 = dialogue.isDialogueCompleted('nixie_root');
-    const comp3 = dialogue.isDialogueCompleted('giant_root');
-    const comp4 = dialogue.isDialogueCompleted('wood_woman_root');
-    const comp5 = dialogue.isDialogueCompleted('devil_root');
-    const comp6 = dialogue.isDialogueCompleted('hunter_root');
-    const comp7 = dialogue.isDialogueCompleted('gate_root');
+    // 2. Erledigte Wegequests anhand von StoryState-Flags (oder klassischem Dialogabschluss)
+    const story = dialogue.getStoryState();
+    const comp1 = story.hasFlag('path1_solved') || dialogue.isDialogueCompleted('grey_root');
+    const comp2 = story.hasFlag('path2_solved') || dialogue.isDialogueCompleted('nixie_root');
+    const comp3 = story.hasFlag('path3_solved') || dialogue.isDialogueCompleted('giant_root');
+    const comp4 = story.hasFlag('path4_solved') || dialogue.isDialogueCompleted('wood_woman_root');
+    const comp5 = story.hasFlag('path5_solved') || dialogue.isDialogueCompleted('devil_root');
+    const comp6 = story.hasFlag('path6_solved') || dialogue.isDialogueCompleted('hunter_root');
+    const comp7 = story.isSceneCompleted('gate_finale') || dialogue.isDialogueCompleted('gate_root');
 
     const completedQuestsCount = [comp1, comp2, comp3, comp4, comp5, comp6, comp7].filter(Boolean).length;
 
@@ -187,7 +188,10 @@ export class QuestSystem {
     // 5. Ermittlung des aktuellen Questauftrags (Stufe für Stufe)
     let currentQuest: CurrentQuestInfo;
 
-    const hasTalkedToArvid = !dialogue.canStartDialogue('root');
+    const hasTalkedToArvid =
+      story.isSceneCompleted('arvid_intro') ||
+      story.hasFlag('arvid_met') ||
+      !dialogue.canStartDialogue('root');
     const hasItemsInInventory = inventory.getUnlockedItems().length > 0;
 
     if (!hasTalkedToArvid) {

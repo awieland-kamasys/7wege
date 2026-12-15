@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface WeirBridgeEntity {
@@ -139,12 +139,9 @@ export function createWeirBridgeScene(
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-
-    // 1. Detailreiches 3D-Modell der Holzbrücke laden
-    loader.load(
-      '/assets/models/wooden bridge 3d model.glb',
-      (gltf) => {
+    // 1. Detailreiches 3D-Modell der Holzbrücke über den zentralen Cache laden
+    loadCachedGltf('/assets/models/wooden bridge 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         model.rotation.y = Math.PI / 2;
         model.scale.set(9.9, 9.6, 8.7);
@@ -175,17 +172,14 @@ export function createWeirBridgeScene(
         bridgeContainer.remove(fallbackBridge);
         disposeObject3D(fallbackBridge);
         bridgeContainer.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('wooden bridge 3d model.glb konnte nicht geladen werden, nutze Fallback-Deck:', err);
-      }
-    );
+      });
 
-    // 2. Lade antiken Rundbrunnen (ancient circular well 3d model.glb) - Höhe verdoppelt (scale.y: 8.8, 42cm im Boden versenkt für nahtlosen Bodenanschluss)
-    loader.load(
-      '/assets/models/ancient circular well 3d model.glb',
-      (gltf) => {
+    // 2. Lade antiken Rundbrunnen (ancient circular well 3d model.glb)
+    loadCachedGltf('/assets/models/ancient circular well 3d model.glb')
+      .then((gltf) => {
         const wellModel = gltf.scene;
         wellModel.scale.set(8.4, 8.8, 8.4);
         wellModel.position.set(-5.4, -0.42, 0.0);
@@ -205,17 +199,14 @@ export function createWeirBridgeScene(
         wellContainer.remove(fallbackWell);
         disposeObject3D(fallbackWell);
         wellContainer.add(wellModel);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('ancient circular well 3d model.glb konnte nicht geladen werden, Fallback aktiv:', err);
-      }
-    );
+      });
 
-    // 3. Ergänzende Moosfelsen zur harmonischen Einbettung in die Berglandschaft
-    loader.load(
-      '/assets/models/mossy rock boulder 3d model.glb',
-      (gltf) => {
+    // 3. Ergänzende Moosfelsen (geteiltes VRAM mit PathBoulder via loadCachedGltf)
+    loadCachedGltf('/assets/models/mossy rock boulder 3d model.glb')
+      .then((gltf) => {
         const baseBoulder = gltf.scene;
         const prominentSpots = [
           { x: -9.8, z: 2.8, scale: 2.2, rotY: 0.6 },
@@ -234,22 +225,18 @@ export function createWeirBridgeScene(
               m.castShadow = true;
               m.receiveShadow = true;
               m.userData = { interactableType: 'weir' };
-              if (onMeshLoaded) onMeshLoaded(m);
             }
           });
           group.add(boulder);
         }
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('mossy rock boulder konnte für Brunneneinbettung nicht geladen werden:', err);
-      }
-    );
+      });
 
-    // 4. Lade rocky stream 3d model.glb und bilde den gesamten 32 Meter langen Bachlauf
-    loader.load(
-      '/assets/models/rocky stream 3d model.glb',
-      (gltf) => {
+    // 4. Lade rocky stream 3d model.glb (geteiltes VRAM mit PathStream via loadCachedGltf)
+    loadCachedGltf('/assets/models/rocky stream 3d model.glb')
+      .then((gltf) => {
         streamContainer.remove(fallbackStream);
         disposeObject3D(fallbackStream);
 
@@ -277,21 +264,15 @@ export function createWeirBridgeScene(
                 const mat = mesh.material as THREE.MeshStandardMaterial;
                 mat.roughness = 0.35;
               }
-
-              if (onMeshLoaded) {
-                onMeshLoaded(mesh);
-              }
             }
           });
 
           streamContainer.add(segClone);
         });
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('rocky stream 3d model.glb konnte für Bachlauf nicht geladen werden:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

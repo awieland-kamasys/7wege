@@ -1,6 +1,38 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
+
+let sharedFireflyTexture: THREE.CanvasTexture | null = null;
+
+/**
+ * Erzeugt einmalig eine weiche, runde Radial-Glow-Textur für die Waldlichter
+ * der Weltenbäume (ersetzt eckige Standard-Point-Quadrate).
+ */
+function getFireflySpriteTexture(): THREE.CanvasTexture | null {
+  if (sharedFireflyTexture) return sharedFireflyTexture;
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+  grad.addColorStop(0.0, 'rgba(255, 255, 240, 1.0)');
+  grad.addColorStop(0.3, 'rgba(255, 232, 130, 0.9)');
+  grad.addColorStop(0.65, 'rgba(255, 195, 60, 0.35)');
+  grad.addColorStop(1.0, 'rgba(255, 170, 20, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(32, 32, 30, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  sharedFireflyTexture = tex;
+  return tex;
+}
 
 export interface WorldTreeEntity {
   group: THREE.Group;
@@ -86,7 +118,7 @@ export function createWorldTree(
   );
   fallbackTrunk.position.y = 5.2;
   fallbackTrunk.castShadow = true;
-  fallbackTrunk.userData = { interactableType: 'world_tree' };
+  fallbackTrunk.userData = { isFallback: true };
   fallback.add(fallbackTrunk);
 
   const fallbackCrown = new THREE.Mesh(
@@ -95,7 +127,7 @@ export function createWorldTree(
   );
   fallbackCrown.position.y = 16.2;
   fallbackCrown.castShadow = true;
-  fallbackCrown.userData = { interactableType: 'world_tree' };
+  fallbackCrown.userData = { isFallback: true };
   fallback.add(fallbackCrown);
 
   group.add(fallback);
@@ -142,11 +174,13 @@ export function createWorldTree(
   particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
   particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
 
+  const fireflyTexture = getFireflySpriteTexture();
   const particleMat = new THREE.PointsMaterial({
-    size: 0.55,
+    size: 0.72,
+    map: fireflyTexture ?? undefined,
     vertexColors: true,
     transparent: true,
-    opacity: 0.90,
+    opacity: 0.92,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -156,16 +190,25 @@ export function createWorldTree(
     group.add(auraPoints);
   }
 
-  // 3. GLTF-Ladevorgang des detailreichen 3D-Fantasy-Baums
+  // 3. Unsichtbare Low-Poly-Hitbox am Stamm für schnelles CPU-Raycasting (statt 38.000-Dreiecke-GLB)
+  const hitboxMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 16, 10), hitboxMat);
+  hitbox.position.y = 8.0;
+  hitbox.userData = { interactableType: 'world_tree' };
+  group.add(hitbox);
+
+  // 4. Zentral gecachter GLTF-Ladevorgang des 3D-Fantasy-Baums (teilt VRAM bei Mehrfachnutzung)
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      modelUrl,
-      (gltf) => {
+    loadCachedGltf(modelUrl)
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Monumentale Weltenbaum-Skalierung mit Wurzelverankerung im Waldboden
@@ -193,10 +236,6 @@ export function createWorldTree(
                 stdMat.metalness = 0.08;
               }
             }
-
-            if (options?.onMeshLoaded) {
-              options.onMeshLoaded(mesh);
-            }
           }
         });
 
@@ -204,12 +243,10 @@ export function createWorldTree(
         group.remove(fallback);
         disposeObject3D(fallback);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn(`Baum-Modell ${modelUrl} konnte nicht geladen werden, nutze Fallback-Baum:`, err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

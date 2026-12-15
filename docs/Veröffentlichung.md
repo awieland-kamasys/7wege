@@ -11,7 +11,7 @@ Status: bereitgestellt
 
 - **Build-Befehl:** `npm run build` (`tsc && vite build`)
 - **Ausgabeordner:** [`dist/`](file:///d:/WANDERLAND/7WEGE/dist/) (autarke, optimierte statische HTML/JS/CSS/Asset-Ausgabe)
-- **Test-Befehl:** `npm test` (`vitest run`, alle 49 Unit-Tests)
+- **Test-Befehl:** `npm test` (`vitest run`, alle 100 Unit-Tests)
 - **Lokale Vorschau:** `npm run preview` (`http://localhost:4173/`)
 
 ### Auslieferung & Hosting

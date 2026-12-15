@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
+import { createContactShadow } from '../utils/contactShadow';
 
 export interface WildHunterNpcEntity {
   group: THREE.Group;
@@ -25,6 +26,17 @@ export function createWildHunterNpc(
   const group = new THREE.Group();
   group.name = 'WildHunterNpc';
 
+  // Minimaler, dezenter Kernschatten eng unter dem Wilden Jäger
+  group.add(
+    createContactShadow({
+      shape: 'round',
+      width: 0.62,
+      depth: 0.52,
+      opacity: 0.40,
+      yOffset: 0.009,
+    })
+  );
+
   // 1. Schwebender waldgrüner Gesprächs-Kristall über dem Kopf
   const indicatorMat = new THREE.MeshStandardMaterial({
     color: 0x48b846,
@@ -38,7 +50,19 @@ export function createWildHunterNpc(
     indicatorMat
   );
   indicator.position.y = 2.48;
+  indicator.userData = { interactableType: 'wild_hunter' };
   group.add(indicator);
+
+  // Unsichtbare Low-Poly-Hitbox für schnelles Raycasting
+  const hitboxMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 2.2, 10), hitboxMat);
+  hitbox.position.y = 1.1;
+  hitbox.userData = { interactableType: 'wild_hunter' };
+  group.add(hitbox);
 
   // 2. Temporäre dezente Platzhalter-Geometrie während des Ladens des GLB-Modells
   const fallbackGroup = new THREE.Group();
@@ -52,28 +76,23 @@ export function createWildHunterNpc(
   );
   fallbackBody.position.y = 0.825;
   fallbackBody.castShadow = true;
-  fallbackBody.userData = { interactableType: 'wild_hunter' };
+  fallbackBody.userData = { isFallback: true };
   fallbackGroup.add(fallbackBody);
   group.add(fallbackGroup);
-
-  // Gespeicherte Materialien des geladenen GLB-Modells für den Hover-Effekt
-  const modelMaterials: THREE.MeshStandardMaterial[] = [];
 
   // AnimationMixer für die integrierten Skelettanimationen
   let mixer: THREE.AnimationMixer | null = null;
   let animAction: THREE.AnimationAction | null = null;
   let lastElapsedSeconds = 0;
 
-  // 3. Lade das GLB-Modell des Zauberers/Jägers (fantasy+wizard+3d+model.glb)
+  // 3. Lade das GLB-Modell des Zauberers/Jägers über den zentralen Cache
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/fantasy+wizard+3d+model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/fantasy+wizard+3d+model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Skalierung: Originalmodell ist 1.00m hoch -> 2.05x für hünenhafte Statur
@@ -109,10 +128,9 @@ export function createWildHunterNpc(
               ? mesh.material
               : [mesh.material];
             for (const mat of mats) {
-              if (mat && 'emissive' in mat) {
+              if (mat && 'roughness' in mat) {
                 const stdMat = mat as THREE.MeshStandardMaterial;
                 stdMat.roughness = 0.82;
-                modelMaterials.push(stdMat);
               }
             }
 
@@ -126,12 +144,10 @@ export function createWildHunterNpc(
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Wilde Jäger 3D-Modell fantasy+wizard+3d+model.glb konnte nicht geladen werden, verwende Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {
@@ -162,16 +178,6 @@ export function createWildHunterNpc(
     indicatorMat.emissiveIntensity = isHighlighted ? 1.25 : 0.65;
     const scale = isHighlighted ? 1.25 : 1.0;
     indicator.scale.set(scale, scale, scale);
-
-    // Hover-Hervorhebung auf den Modell-Materialien
-    if (modelMaterials.length > 0) {
-      const targetEmissive = isHighlighted ? 0x2d5a32 : 0x000000;
-      const targetIntensity = isHighlighted ? 0.45 : 0.0;
-      for (const mat of modelMaterials) {
-        mat.emissive.setHex(targetEmissive);
-        mat.emissiveIntensity = targetIntensity;
-      }
-    }
 
     // Jäger dreht sich zum Spieler, wenn dieser nahe herantritt,
     // ansonsten blickt er entschlossen zum Holzweibchen (-42.6, 23.2)

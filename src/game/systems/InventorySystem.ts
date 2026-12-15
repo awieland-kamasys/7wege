@@ -52,17 +52,30 @@ export class InventorySystem {
   }
 
   /**
+   * Setzt alle gesammelten Items zurück (z. B. bei Spielneustart oder Debug-Testpunkt).
+   */
+  public reset(): void {
+    this.unlockedItemIds.clear();
+    this.itemsById.clear();
+    for (const item of ALL_CHARACTER_ITEMS) {
+      this.itemsById.set(item.id, item);
+    }
+  }
+
+  /**
    * Gibt alle freigeschalteten Charakter-Items zurück.
    */
   public getUnlockedItems(): CharacterItem[] {
-    return ALL_CHARACTER_ITEMS.filter((item) => this.unlockedItemIds.has(item.id));
+    return ALL_CHARACTER_ITEMS.map((item) => this.itemsById.get(item.id) ?? item).filter((item) =>
+      this.unlockedItemIds.has(item.id)
+    );
   }
 
   /**
    * Gibt alle im Spiel existierenden Charakter-Items geordnet zurück.
    */
   public getAllItems(): readonly CharacterItem[] {
-    return ALL_CHARACTER_ITEMS;
+    return ALL_CHARACTER_ITEMS.map((item) => this.itemsById.get(item.id) ?? item);
   }
 
   /**
@@ -79,20 +92,20 @@ export class InventorySystem {
    * Ermittelt, welche Charakter-Items aktuell als Belohnung in der Schatztruhe
    * für den Spieler bereitliegen (noch nicht abgeholt).
    *
-   * Regel: Die Truhe ist zu Beginn leer und wird erst gefüllt, sobald mindestens eine
-   * der sechs Wegequests (Weg 1–6) erfolgreich abgeschlossen wurde.
-   * Der spezifische Ausgang der Quest bestimmt das jeweilige Item und seine Eigenschaften.
+   * Unterstützt sowohl die neuen StoryState-Flags aus den Obsidian-Canvases
+   * als auch abwärtskompatibel klassische abgeschlossene Dialogknoten.
    */
   public getPendingChestRewards(dialogue: DialogueSystem): CharacterItem[] {
     const pending: CharacterItem[] = [];
+    const story = dialogue.getStoryState();
 
-    // Prüfen, welche Wegequests abgeschlossen sind
-    const comp1 = dialogue.isDialogueCompleted('grey_root');
-    const comp2 = dialogue.isDialogueCompleted('nixie_root');
-    const comp3 = dialogue.isDialogueCompleted('giant_root');
-    const comp4 = dialogue.isDialogueCompleted('wood_woman_root');
-    const comp5 = dialogue.isDialogueCompleted('devil_root');
-    const comp6 = dialogue.isDialogueCompleted('hunter_root');
+    // Prüfen, welche Wegequests abgeschlossen sind (Story-Flag ODER klassischer Dialogabschluss)
+    const comp1 = story.hasFlag('path1_solved') || dialogue.isDialogueCompleted('grey_root');
+    const comp2 = story.hasFlag('path2_solved') || dialogue.isDialogueCompleted('nixie_root');
+    const comp3 = story.hasFlag('path3_solved') || dialogue.isDialogueCompleted('giant_root');
+    const comp4 = story.hasFlag('path4_solved') || dialogue.isDialogueCompleted('wood_woman_root');
+    const comp5 = story.hasFlag('path5_solved') || dialogue.isDialogueCompleted('devil_root');
+    const comp6 = story.hasFlag('path6_solved') || dialogue.isDialogueCompleted('hunter_root');
 
     const hasCompletedAnyPathQuest = comp1 || comp2 || comp3 || comp4 || comp5 || comp6;
 
@@ -114,22 +127,28 @@ export class InventorySystem {
         let name = base.name;
         let description = base.description;
         let icon = base.icon;
+        const choice = story.getFlag('path1_choice');
 
-        if (dialogue.isDialogueCompleted('grey_resolution_crystal')) {
+        if (choice === 'crystal' || dialogue.isDialogueCompleted('grey_resolution_crystal')) {
           name = 'Glanzquarz-Kristallstufe';
           description =
-            'Ein kalt leuchtender Bergkristall, der ohne Rauch und Flamme den alten Stollen erhellt und das Versprechen an den Berg wahrt.';
+            'Ein kalt leuchtender Bergkristall als Zeichen deines mutigen Abstiegs in den tiefen Nordstollen.';
           icon = '💎';
-        } else if (dialogue.isDialogueCompleted('grey_resolution_honest')) {
+        } else if (choice === 'honest' || dialogue.isDialogueCompleted('grey_resolution_honest')) {
           name = 'Aufrichtige Silberstufe';
           description =
-            'Eine reine Silbererzstufe als Anerkennung für deine mutige Aufrichtigkeit vor den Ältesten zum Wohle der Bergleute.';
+            'Eine reine Silbererzstufe als Anerkennung für deinen persönlichen Einsatz für die Menschen im Tal.';
           icon = '⛏️';
-        } else if (dialogue.isDialogueCompleted('grey_resolution_strict')) {
+        } else if (choice === 'strict' || dialogue.isDialogueCompleted('grey_resolution_strict')) {
           name = 'Siegel des Bergfriedens';
           description =
-            'Ein schwerer Erzstein mit dem unerschütterlichen Eid der Bergleute, das alte Versprechen niemals zu brechen.';
+            'Ein schwerer Erzstein mit dem unerschütterlichen Eid der Bergleute, das alte Versprechen zu wahren.';
           icon = '🛡️';
+        } else if (choice === 'nogo_sealed') {
+          name = 'Taubes Schatten-Erz';
+          description =
+            'Ein eisig schwerer Brocken aus dem verschütteten Stollen – stummes Mahnmal einer kalten Entscheidung.';
+          icon = '🪨';
         }
 
         const customized: CharacterItem = { ...base, name, description, icon };
@@ -145,18 +164,19 @@ export class InventorySystem {
         let name = base.name;
         let description = base.description;
         let icon = base.icon;
+        const choice = story.getFlag('path2_choice');
 
-        if (dialogue.isDialogueCompleted('nixie_resolution_renounce')) {
+        if (choice === 'renounce' || dialogue.isDialogueCompleted('nixie_resolution_renounce')) {
           name = 'Perle der Entsagung';
           description =
             'Eine strahlend reine Quellperle, geschenkt für deine Weisheit, dem verfluchten Gold zu entsagen und das Unheil abzuwenden.';
           icon = '✨';
-        } else if (dialogue.isDialogueCompleted('nixie_resolution_cleanse')) {
+        } else if (choice === 'cleanse' || dialogue.isDialogueCompleted('nixie_resolution_cleanse')) {
           name = 'Talisman des Schlaffluchs';
           description =
             'Eine kühle Seerosenperle, die das Unglück für immer auf dem Grund des Teichs friedlich bannt.';
           icon = '💧';
-        } else if (dialogue.isDialogueCompleted('nixie_resolution_take')) {
+        } else if (choice === 'take' || dialogue.isDialogueCompleted('nixie_resolution_take')) {
           name = 'Mahnende Fluchmünze';
           description =
             'Ein altes Goldstück mit eisigen Rändern – ewiges Mahnmal an die Kälte der Verlockung.';
@@ -176,18 +196,23 @@ export class InventorySystem {
         let name = base.name;
         let description = base.description;
         let icon = base.icon;
+        const choice = story.getFlag('path3_choice');
 
-        if (dialogue.isDialogueCompleted('giant_resolution_compromise')) {
+        if (choice === 'compromise' || dialogue.isDialogueCompleted('giant_resolution_compromise')) {
           name = 'Harmonie-Quellkristall';
           description =
-            'Ein pulsierender Bergkristall als Symbol des weisen Ausgleichs zwischen dem Dürretal und der Heimat des Riesen.';
+            'Ein pulsierender Bergkristall als Symbol des Ausgleichs zwischen dem Dürretal und der Heimat des Riesen.';
           icon = '💠';
-        } else if (dialogue.isDialogueCompleted('giant_resolution_open')) {
+        } else if (choice === 'open' || dialogue.isDialogueCompleted('giant_resolution_open')) {
           name = 'Stromflut-Talisman';
           description =
             'Ein glatter Kiesel aus dem geöffneten Wehr, der das befreite Lebenswasser für die Menschen im Tal ehrt.';
           icon = '🌊';
-        } else if (dialogue.isDialogueCompleted('giant_resolution_keep')) {
+        } else if (
+          choice === 'keep' ||
+          dialogue.isDialogueCompleted('giant_resolution_keep') ||
+          dialogue.isDialogueCompleted('giant_resolution_closed')
+        ) {
           name = 'Felswächter-Granit';
           description =
             'Ein urwüchsiger Granitbrocken aus der Hand des Riesen zum unerschütterlichen Schutz seiner Bergquelle.';
@@ -207,13 +232,22 @@ export class InventorySystem {
         let name = base.name;
         let description = base.description;
         let icon = base.icon;
+        const choice = story.getFlag('path4_choice');
 
-        if (dialogue.isDialogueCompleted('wood_resolution_protect')) {
+        if (
+          choice === 'protect' ||
+          dialogue.isDialogueCompleted('wood_resolution_protect') ||
+          dialogue.isDialogueCompleted('wood_woman_resolution_forest')
+        ) {
           name = 'Heiliger Eichenspross';
           description =
             'Ein unversehrter, duftender Eichentrieb als Zeichen für den unantastbaren Schutz des uralten Waldes.';
           icon = '🌱';
-        } else if (dialogue.isDialogueCompleted('wood_resolution_yield')) {
+        } else if (
+          choice === 'yield' ||
+          dialogue.isDialogueCompleted('wood_resolution_yield') ||
+          dialogue.isDialogueCompleted('wood_woman_resolution_village')
+        ) {
           name = 'Harziger Nutzholz-Keil';
           description =
             'Ein geschnitzter Holzkeil mit Fichtenharz, der das Überleben der Dorfgemeinschaft im harten Winter sichert.';
@@ -226,28 +260,29 @@ export class InventorySystem {
       }
     }
 
-    // 6. Weg 5 (Höllenschlund): Nach Gespräch mit dem Teufel
+    // 6. Weg 5 (Höllenschlund): Nach Gespräch mit dem Entscheider
     if (comp5 && !this.hasItem('item_infernal_shard')) {
       const base = this.itemsById.get('item_infernal_shard');
       if (base) {
         let name = base.name;
         let description = base.description;
         let icon = base.icon;
+        const choice = story.getFlag('path5_choice');
 
-        if (dialogue.isDialogueCompleted('devil_resolution_strength')) {
+        if (choice === 'strength' || dialogue.isDialogueCompleted('devil_resolution_strength')) {
           name = 'Obsidian-Höllenglimmer';
           description =
-            'Ein glühender Obsidian-Splitter, der vor unbeugsamer Willenskraft im Angesicht des Höllenschlunds zeugt.';
+            'Ein glühender Obsidian-Splitter, der von unbeugsamer Willenskraft vor dem Entscheider zeugt.';
           icon = '🌋';
-        } else if (dialogue.isDialogueCompleted('devil_resolution_trick')) {
+        } else if (choice === 'trick' || dialogue.isDialogueCompleted('devil_resolution_trick')) {
           name = 'Gewitzter Schwefelfunke';
           description =
-            'Ein glimmender Funke, der den Triumph des scharfen Verstandes über die Ränke des Teufels besiegelt.';
+            'Ein glimmender Funke, der den Triumph des scharfen Verstandes über die Ränke des Entscheiders besiegelt.';
           icon = '🔥';
-        } else if (dialogue.isDialogueCompleted('devil_resolution_reject')) {
+        } else if (choice === 'reject' || dialogue.isDialogueCompleted('devil_resolution_reject')) {
           name = 'Reines Schutzkreuz';
           description =
-            'Ein kühler Basaltkristall, der jeglicher Versuchung des Höllenfeuers standhaft getrotzt hat.';
+            'Ein kühler Basaltkristall, der jeglicher Versuchung am Höllenschlund standhaft getrotzt hat.';
           icon = '🛡️';
         }
 
@@ -257,25 +292,26 @@ export class InventorySystem {
       }
     }
 
-    // 7. Weg 6 (Jägerpfad): Nach Gespräch mit dem Jäger
+    // 7. Weg 6 (Jägerpfad): Nach Gespräch mit dem Wilden Jäger
     if (comp6 && !this.hasItem('item_hunter_badge')) {
       const base = this.itemsById.get('item_hunter_badge');
       if (base) {
         let name = base.name;
         let description = base.description;
         let icon = base.icon;
+        const choice = story.getFlag('path6_choice');
 
-        if (dialogue.isDialogueCompleted('hunter_resolution_balance')) {
+        if (choice === 'balance' || dialogue.isDialogueCompleted('hunter_resolution_balance')) {
           name = 'Pakt-Münze des Forstes';
           description =
             'Ein graviertes Siegel, das den gerechten Ausgleich zwischen Jagdrecht und pflanzlicher Heilkunst besiegelt.';
           icon = '⚖️';
-        } else if (dialogue.isDialogueCompleted('hunter_resolution_mercy')) {
+        } else if (choice === 'mercy' || dialogue.isDialogueCompleted('hunter_resolution_mercy')) {
           name = 'Heilsames Lebenskraut';
           description =
             'Ein Bündel seltener Heilkräuter, gerettet zur Linderung und zum Schutz des Lebens im Wald.';
           icon = '🌿';
-        } else if (dialogue.isDialogueCompleted('hunter_resolution_law')) {
+        } else if (choice === 'law' || dialogue.isDialogueCompleted('hunter_resolution_law')) {
           name = 'Silberner Hirschorden';
           description =
             'Ein prachtvolles Jagdabzeichen in Silber als Zeichen des Respekts vor der alten Waldordnung.';
@@ -288,9 +324,11 @@ export class InventorySystem {
       }
     }
 
-    // 8. Weg 7 (Torweg): Nach Untersuchung des Steintors oder wenn mindestens 6 Items geborgen sind
+    // 8. Weg 7 (Torweg): Nach Abschluss des Finales oder wenn mindestens 6 Items geborgen sind
     if (
-      (dialogue.isDialogueCompleted('gate_root') || this.unlockedItemIds.size >= 6) &&
+      (story.isSceneCompleted('gate_finale') ||
+        dialogue.isDialogueCompleted('gate_root') ||
+        this.unlockedItemIds.size >= 6) &&
       !this.hasItem('item_valley_key')
     ) {
       const item = this.itemsById.get('item_valley_key');

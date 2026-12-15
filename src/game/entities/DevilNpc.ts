@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Vector2D } from '../systems/CrossroadsState';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface DevilNpcEntity {
@@ -168,10 +168,8 @@ export function createDevilNpc(
     isLoadedOrLoading = true;
 
     const modelUrl = '/assets/models/low-poly+demon+3d+model.glb';
-    const loader = new GLTFLoader();
-    loader.load(
-      modelUrl,
-      (gltf) => {
+    loadCachedGltf(modelUrl)
+      .then((gltf) => {
         const model = gltf.scene;
 
         // 1. Skalierung: 5.2x (ergibt ca. 5.20m Gesamthöhe)
@@ -194,6 +192,15 @@ export function createDevilNpc(
           animAction.play();
         }
 
+        // Dämonisch glühende Augen und Gesichtsschein VOR dem Callback befestigen,
+        // damit der zentrale PointLightPool das eyeLight sofort adoptieren kann
+        attachGlowingEyes(model);
+
+        // Platzhalter durch das fertige Modell ersetzen und Speicher freigeben
+        group.remove(fallback);
+        disposeObject3D(fallback);
+        group.add(model);
+
         model.traverse((child) => {
           const mesh = child as THREE.Mesh;
           if (mesh.isMesh) {
@@ -215,20 +222,10 @@ export function createDevilNpc(
             }
           }
         });
-
-        // Dämonisch glühende Augen und Gesichtsschein befestigen
-        attachGlowingEyes(model);
-
-        // Platzhalter durch das fertige Modell ersetzen und Speicher freigeben
-        group.remove(fallback);
-        disposeObject3D(fallback);
-        group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Dämonen-Modell low-poly+demon+3d+model.glb konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {
@@ -238,6 +235,8 @@ export function createDevilNpc(
       startLoad();
     }
   }
+
+  const tempWorldPos = new THREE.Vector3();
 
   return {
     group,
@@ -260,11 +259,10 @@ export function createDevilNpc(
         mixer.update(delta);
       }
 
-      // Blickwinkel zur Spielfigur berechnen und sanft ausrichten
-      const worldPos = new THREE.Vector3();
-      group.getWorldPosition(worldPos);
-      const dx = playerPos.x - worldPos.x;
-      const dz = playerPos.z - worldPos.z;
+      // Blickwinkel zur Spielfigur berechnen und sanft ausrichten (ohne GC-Allokation pro Frame)
+      group.getWorldPosition(tempWorldPos);
+      const dx = playerPos.x - tempWorldPos.x;
+      const dz = playerPos.z - tempWorldPos.z;
       const dist = Math.hypot(dx, dz);
 
       if (dist < 34.0 && dist > 0.5) {

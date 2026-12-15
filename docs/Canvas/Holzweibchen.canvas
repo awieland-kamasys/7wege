@@ -1,140 +1,43 @@
 {
-  "nodes": [
-    {
-      "id": "wood_woman_root",
-      "x": 200,
-      "y": 0,
-      "width": 400,
-      "height": 180,
-      "type": "text",
-      "text": "### 🌿 Das Holzweibchen (Holzfällercamp)\n\n> „Willkommen an unserem Lagerfeuer! Der nahende Winter droht bitterkalt zu werden. Das Dorf benötigt dringend Brennholz zum Heizen. Doch unbedachte Abholzungen verletzen den alten Wald. Wie halten wir die Waage?“\n\n*Hüterin auf der Lichtung am Ende von Weg 4*",
-      "color": "3"
-    },
-    {
-      "id": "wood_woman_firewood",
-      "x": -240,
-      "y": 280,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🌿 Das Holzweibchen\n\n> „Ohne das Holz erfrieren die Schwachen im Dorf. Die Axt ist ein Werkzeug der Not, kein Frevel aus Mordlust.“",
-      "color": "5"
-    },
-    {
-      "id": "wood_woman_forest_danger",
-      "x": 140,
-      "y": 280,
-      "width": 330,
-      "height": 140,
-      "type": "text",
-      "text": "### 🌿 Das Holzweibchen\n\n> „Schlagen wir die alten Eichen und Buchen, verliert der Wald seine Seele. Die Erde erodiert und der Wald stirbt.“",
-      "color": "5"
-    },
-    {
-      "id": "wood_woman_dilemma",
-      "x": 530,
-      "y": 280,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🌿 Das Holzweibchen (Entscheidung)\n\n> „Schutz des Waldes oder Schutz der Menschen im Dorf vor dem Erfrieren. Was empfiehlst du uns?“",
-      "color": "2"
-    },
-    {
-      "id": "wood_resolution_balance",
-      "x": -280,
-      "y": 530,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🌿 Holzweibchen (Lösung: Ausgleich)\n\n> „Ein weiser Pakt! Wir entnehmen nur Totholz und Windbruch und pflanzen für jeden Baum zwei Setzlinge.“\n\n*(Truhenbelohnung: Bernstein-Waldanhänger)*",
-      "color": "4"
-    },
-    {
-      "id": "wood_resolution_protect",
-      "x": 120,
-      "y": 530,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🌿 Holzweibchen (Lösung: Voller Waldschutz)\n\n> „Der Wald bleibt unantastbar. Das Dorf muss nach anderen Wegen suchen, um die Kälte zu überstehen.“\n\n*(Truhenbelohnung: Heiliger Eichenspross)*",
-      "color": "4"
-    },
-    {
-      "id": "wood_resolution_yield",
-      "x": 520,
-      "y": 530,
-      "width": 320,
-      "height": 140,
-      "type": "text",
-      "text": "### 🌿 Holzweibchen (Lösung: Dorfwirtschaft)\n\n> „Das Menschenleben geht in bitterer Not vor. Wir schlagen das Holz und bitten den Wald um Vergebung.“\n\n*(Truhenbelohnung: Harziger Nutzholz-Keil)*",
-      "color": "4"
-    },
-    {
-      "id": "wood_lodge_root",
-      "x": 1050,
-      "y": 0,
-      "width": 380,
-      "height": 170,
-      "type": "text",
-      "text": "### 🌿 Holzweibchen an der Jagdhütte (Weg 6)\n\n> „Ich habe die Kräuter aus dem Garten des Jägers genommen – ja! Aber nicht aus Bosheit! Ein todkrankes Waldtier und ein fieberndes Kind im Forst brauchten dringend die heilsame Salbe.“",
-      "color": "6"
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge_wood_1",
-      "fromNode": "wood_woman_root",
-      "fromSide": "bottom",
-      "toNode": "wood_woman_firewood",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "1. Warum braucht das Dorf so viel Holz?"
-    },
-    {
-      "id": "edge_wood_2",
-      "fromNode": "wood_woman_root",
-      "fromSide": "bottom",
-      "toNode": "wood_woman_forest_danger",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "2. Wie steht es um den Wald?"
-    },
-    {
-      "id": "edge_wood_3",
-      "fromNode": "wood_woman_root",
-      "fromSide": "bottom",
-      "toNode": "wood_woman_dilemma",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "3. Zur Entscheidung"
-    },
-    {
-      "id": "edge_wood_4",
-      "fromNode": "wood_woman_dilemma",
-      "fromSide": "bottom",
-      "toNode": "wood_resolution_balance",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Nachhaltige Holzwirtschaft"
-    },
-    {
-      "id": "edge_wood_5",
-      "fromNode": "wood_woman_dilemma",
-      "fromSide": "bottom",
-      "toNode": "wood_resolution_protect",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Unbedingter Waldschutz"
-    },
-    {
-      "id": "edge_wood_6",
-      "fromNode": "wood_woman_dilemma",
-      "fromSide": "bottom",
-      "toNode": "wood_resolution_yield",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Schlagen für das Dorf"
-    }
-  ]
+	"nodes":[
+		{"id":"wood_woman_root","x":160,"y":0,"width":460,"height":340,"type":"text","text":"### 🌿 Das Holzweibchen (Holzfällercamp)\n\n> „Willkommen an unserem Lagerfeuer! Der nahende Winter droht bitterkalt zu werden. Das Dorf benötigt dringend Brennholz zum Heizen. Doch unbedachte Abholzungen verletzen den alten Wald. Wie halten wir die Waage?“\n\n*Hüterin auf der Lichtung am Ende von Weg 4*\n@npc: holzweibchen\n@scene: path4_holzweibchen\n@storyManaged: true\n@priority: 100\n@when: !flag.path4_solved","color":"3"},
+		{"id":"wood_opt_ask_cold","x":-340,"y":410,"width":320,"height":110,"type":"text","text":"Warum braucht das Dorf so viel Brennholz?\n@tag: explore","color":"1"},
+		{"id":"wood_opt_ask_forest","x":230,"y":410,"width":320,"height":110,"type":"text","text":"Welchen Schaden erleidet der Wald?\n@tag: explore","color":"1"},
+		{"id":"wood_opt_ask_dilemma","x":800,"y":410,"width":320,"height":110,"type":"text","text":"Wie können Dorf und Wald zugleich bestehen?\n@tag: explore","color":"1"},
+		{"id":"wood_woman_firewood","x":-360,"y":590,"width":360,"height":220,"type":"text","text":"### 🌿 Das Holzweibchen\n\n> „Ohne das Holz erfrieren die Alten und Kinder im Dorf. Die Axt ist hier ein Werkzeug der bitteren Not, kein Frevel aus Gier.“","color":"5"},
+		{"id":"wood_woman_forest_danger","x":210,"y":590,"width":360,"height":220,"type":"text","text":"### 🌿 Das Holzweibchen\n\n> „Schlagen wir die alten Schirmbäume alle auf einmal, rutscht die Erde ins Tal, der Sturm fegt durch den Forst und die Tiere verlieren ihren Schutz.“","color":"5"},
+		{"id":"wood_opt_cold_next","x":-340,"y":880,"width":320,"height":100,"type":"text","text":"Lass uns über eine gerechte Lösung sprechen.\n@tag: explore","color":"1"},
+		{"id":"wood_opt_forest_next","x":230,"y":880,"width":320,"height":100,"type":"text","text":"Welchen Rat soll ich den Holzfällern geben?\n@tag: explore","color":"1"},
+		{"id":"wood_woman_dilemma","x":160,"y":1050,"width":460,"height":220,"type":"text","text":"### 🌿 Das Holzweibchen (Die Entscheidung)\n\n> „Schutz des uralten Waldes oder Schutz der frierenden Menschen im Dorf vor der Kälte. Was empfiehlst du uns hier auf der Lichtung?“","color":"6"},
+		{"id":"wood_opt_balance","x":-400,"y":1340,"width":360,"height":230,"type":"text","text":"Nur Bruch- und Totholz mit Maß entnehmen und im Frühjahr für jeden Stamm junge Setzlinge nachpflanzen.\n@ocean: C+2, O+2, A+1\n@do: flag.path4_solved=true, flag.path4_choice=balance, complete:path4_holzweibchen\n@tag: decision\n@summary: Im Holzfällerlager hast du einen nachhaltigen Pakt zwischen Dorf und Wald geschmiedet.","color":"1"},
+		{"id":"wood_opt_protect","x":210,"y":1340,"width":360,"height":230,"type":"text","text":"Die Fällungen müssen sofort gestoppt werden – kein weiterer Baum darf der Axt zum Opfer fallen.\n@ocean: A+1, N+2, E-1\n@do: flag.path4_solved=true, flag.path4_choice=protect, complete:path4_holzweibchen\n@tag: decision\n@summary: Im Holzfällerlager hast du dich bedingungslos schützend vor den alten Wald gestellt.","color":"1"},
+		{"id":"wood_opt_yield","x":820,"y":1340,"width":360,"height":230,"type":"text","text":"Das Überleben der frierenden Dorfbewohner geht vor – es muss genug Brennholz geschlagen werden.\n@ocean: E+2, A+1, O-1\n@do: flag.path4_solved=true, flag.path4_choice=yield, complete:path4_holzweibchen\n@tag: decision\n@summary: Im Holzfällerlager hast du tatkräftig das Überleben der frierenden Dorfgemeinschaft priorisiert.","color":"1"},
+		{"id":"wood_resolution_balance","x":-400,"y":1640,"width":360,"height":230,"type":"text","text":"### 🌿 Holzweibchen (Lösung: Ausgleich)\n\n> „Ein weiser Pakt! Wir entnehmen nur Totholz und Windbruch und pflanzen für jeden Baum zwei Setzlinge. Mein Moossegen lässt die Scheite doppelt so lange wärmen.“\n\n*(Truhenbelohnung: Bernstein-Waldanhänger)*","color":"4"},
+		{"id":"wood_resolution_protect","x":210,"y":1640,"width":360,"height":230,"type":"text","text":"### 🌿 Holzweibchen (Lösung: Voller Waldschutz)\n\n> „Der Wald atmet auf und bleibt unantastbar. Das Dorf muss nun nach anderen Wegen suchen, um die Kälte zu überstehen.“\n\n*(Truhenbelohnung: Heiliger Eichenspross)*","color":"4"},
+		{"id":"wood_resolution_yield","x":820,"y":1640,"width":360,"height":230,"type":"text","text":"### 🌿 Holzweibchen (Lösung: Dorfwirtschaft)\n\n> „Das Menschenleben geht in bitterer Not vor. Wir schlagen das nötige Holz und bitten den Wald im Frühling um Vergebung.“\n\n*(Truhenbelohnung: Harziger Nutzholz-Keil)*","color":"4"},
+		{"id":"wood_idle","x":820,"y":0,"width":400,"height":260,"type":"text","text":"### 🌿 Das Holzweibchen (Nach Abschluss)\n\n> „Der Wald erinnert sich an deinen Spruch, Wandernde. An der Schutzhütte wartet ein Zeichen unseres Dankes in der Truhe.“\n\n@npc: holzweibchen\n@priority: 10\n@repeatable: true\n@when: flag.path4_solved","color":"2"},
+		{"id":"wood_lodge_root","x":1360,"y":0,"width":440,"height":300,"type":"text","text":"### 🌿 Holzweibchen an der Jagdhütte (Weg 6)\n\n> „Glaube dem stolzen Jäger kein bitteres Wort! Ja, ich nahm Mondwurz aus seinem Garten – aber im Dickicht lag eine schwer verletzte Hirschkuh im Wundfieber! Darf ein Zaun mehr wert sein als ein lebendiges Herz?“\n\n@npc: holzweibchen_lodge\n@priority: 100\n@repeatable: true","color":"6"},
+		{"id":"wood_lodge_opt_offer","x":1380,"y":370,"width":380,"height":110,"type":"text","text":"Wärst du bereit, ihm im Frühling neue Kräuter anzupflanzen?\n@tag: explore","color":"1"},
+		{"id":"wood_lodge_offer","x":1360,"y":550,"width":440,"height":230,"type":"text","text":"### 🌿 Holzweibchen an der Jagdhütte\n\n> „Ich achte seine Mühe um den Garten. Wenn der Jäger mir vergibt, pflanze ich ihm im Frühling wilde Waldminze und Alant an den Zaun. Trag ihm dieses Angebot vor!“\n@do: flag.wood_lodge_heard=true","color":"5"}
+	],
+	"edges":[
+		{"id":"e_wood_r1","fromNode":"wood_woman_root","fromSide":"bottom","toNode":"wood_opt_ask_cold","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_r2","fromNode":"wood_woman_root","fromSide":"bottom","toNode":"wood_opt_ask_forest","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_r3","fromNode":"wood_woman_root","fromSide":"bottom","toNode":"wood_opt_ask_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_o1","fromNode":"wood_opt_ask_cold","fromSide":"bottom","toNode":"wood_woman_firewood","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_o2","fromNode":"wood_opt_ask_forest","fromSide":"bottom","toNode":"wood_woman_forest_danger","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_o3","fromNode":"wood_opt_ask_dilemma","fromSide":"bottom","toNode":"wood_woman_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_f1","fromNode":"wood_woman_firewood","fromSide":"bottom","toNode":"wood_opt_cold_next","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_f2","fromNode":"wood_opt_cold_next","fromSide":"bottom","toNode":"wood_woman_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_d1","fromNode":"wood_woman_forest_danger","fromSide":"bottom","toNode":"wood_opt_forest_next","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_d2","fromNode":"wood_opt_forest_next","fromSide":"bottom","toNode":"wood_woman_dilemma","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_c1","fromNode":"wood_woman_dilemma","fromSide":"bottom","toNode":"wood_opt_balance","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_c2","fromNode":"wood_woman_dilemma","fromSide":"bottom","toNode":"wood_opt_protect","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_c3","fromNode":"wood_woman_dilemma","fromSide":"bottom","toNode":"wood_opt_yield","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_res1","fromNode":"wood_opt_balance","fromSide":"bottom","toNode":"wood_resolution_balance","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_res2","fromNode":"wood_opt_protect","fromSide":"bottom","toNode":"wood_resolution_protect","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_res3","fromNode":"wood_opt_yield","fromSide":"bottom","toNode":"wood_resolution_yield","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_l1","fromNode":"wood_lodge_root","fromSide":"bottom","toNode":"wood_lodge_opt_offer","toSide":"top","toEnd":"arrow"},
+		{"id":"e_wood_l2","fromNode":"wood_lodge_opt_offer","fromSide":"bottom","toNode":"wood_lodge_offer","toSide":"top","toEnd":"arrow"}
+	]
 }

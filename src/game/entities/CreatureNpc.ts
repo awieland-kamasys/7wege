@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { START_PLAYER_POS } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { getTerrainHeight } from '../utils/terrainHeight';
 import { disposeObject3D } from '../utils/threeUtils';
+import { alignContactShadowToTerrain, createContactShadow } from '../utils/contactShadow';
 
 export interface CreatureNpcEntity {
   group: THREE.Group;
@@ -80,6 +81,18 @@ export function createCreatureNpc(
   const angleToStart = Math.atan2(START_PLAYER_POS.x - initialPos.x, START_PLAYER_POS.z - initialPos.z);
   group.rotation.y = angleToStart;
 
+  // Minimaler, dezenter Kernschatten eng unter Lupos Pfoten (fadet bei der Flucht sauber mit aus)
+  const baseShadowOpacity = 0.40;
+  const contactShadow = createContactShadow({
+    shape: 'round',
+    width: 0.52,
+    depth: 0.48,
+    opacity: baseShadowOpacity,
+    yOffset: 0.010,
+  });
+  alignContactShadowToTerrain(contactShadow, initialPos.x, initialPos.z, angleToStart, 0.010);
+  group.add(contactShadow);
+
   // Animations- und Zustandsvariablen
   let mixer: THREE.AnimationMixer | null = null;
   let actionHobbing: THREE.AnimationAction | null = null;
@@ -99,15 +112,13 @@ export function createCreatureNpc(
   const maxFleeDistance = 14.0;
   let opacity = 1.0;
 
-  // Ladevorgang des GLTF-Modells
+  // Ladevorgang des GLTF-Modells über den zentralen Cache
   const startLoad = (): void => {
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/fantasy+creature+3d+model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/fantasy+creature+3d+model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
-        // Skalierung: Originalmodell ist ca. 1.00m hoch -> 1.1x für harmonische Waldtier-Größe
+        // Skalierung: Originalmodell ist 1.00m hoch -> 1.1x für harmonische Waldtier-Größe
         model.scale.setScalar(1.1);
 
         // Auf Bodenniveau aufsetzen
@@ -143,11 +154,6 @@ export function createCreatureNpc(
             ) ?? gltf.animations[0];
 
           if (clipRun) {
-            // Root-Motion des Hip-Bones entfernen:
-            // Der Hip-Bone des Tripo-Modells besitzt in "run" eine Vorwärtsdrift von ca. 0.77m pro Zyklus,
-            // die beim Drei-Sekunden-Loop zu einem abrupten Ruckler/Zurückspringen führte.
-            // Indem wir die lineare Vorwärtsdrift subtrahieren, wird der Laufzyklus perfekt in-place
-            // zentriert (Start- und Endframe sind exakt identisch) und loopet butterweich.
             const inPlaceClip = clipRun.clone();
             for (const track of inPlaceClip.tracks) {
               if (
@@ -196,8 +202,14 @@ export function createCreatureNpc(
             for (const mat of mats) {
               if (mat && 'roughness' in mat) {
                 const stdMat = mat as THREE.MeshStandardMaterial;
-                stdMat.roughness = 0.78;
-                stdMat.metalness = 0.15;
+                // Weiches, warmes Fell-Finish ohne dunklen Metall-Schimmer; dezente texturtreue Schattenaufhellung
+                stdMat.roughness = 0.88;
+                stdMat.metalness = 0.0;
+                if (stdMat.map) {
+                  stdMat.emissiveMap = stdMat.map;
+                  stdMat.emissive.setHex(0xfff2e4);
+                  stdMat.emissiveIntensity = 0.28;
+                }
                 modelMaterials.push(stdMat);
               }
             }
@@ -212,12 +224,10 @@ export function createCreatureNpc(
         group.remove(fallback);
         disposeObject3D(fallback);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('[CreatureNpc] Modell konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (options?.loadDelayMs && options.loadDelayMs > 0) {
@@ -303,8 +313,9 @@ export function createCreatureNpc(
         group.position.z += fleeDir.y * step;
         distanceFled += step;
 
-        // Geländehöhe anpassen
+        // Geländehöhe anpassen & Kernschatten hangbündig mitführen
         group.position.y = getTerrainHeight(group.position.x, group.position.z);
+        alignContactShadowToTerrain(contactShadow, group.position.x, group.position.z, group.rotation.y, 0.010);
 
         // Weiche Ausrichtung in Fluchtrichtung (verhindert ruckartigen Rotationssprung)
         const targetFleeAngle = Math.atan2(fleeDir.x, fleeDir.y);
@@ -320,6 +331,7 @@ export function createCreatureNpc(
             mat.transparent = true;
             mat.opacity = opacity;
           }
+          (contactShadow.material as THREE.MeshBasicMaterial).opacity = baseShadowOpacity * opacity;
         }
 
         // Vollständig im Wald verschwunden
@@ -352,6 +364,8 @@ export function createCreatureNpc(
         while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
         group.rotation.y += angleDiff * Math.min(1.0, delta * 3.5);
       }
+
+      alignContactShadowToTerrain(contactShadow, group.position.x, group.position.z, group.rotation.y, 0.010);
 
       // Das Wesen selbst wird bei Markierung/Hover bewusst NICHT eingefärbt,
       // damit sein natürliches Fell und seine Originaltexturen unverfälscht erhalten bleiben.

@@ -1,14 +1,75 @@
 import { CrossroadsScene } from '../game/scenes/CrossroadsScene';
 import { CrossroadsState } from '../game/systems/CrossroadsState';
 import { DialogueSystem } from '../game/systems/DialogueSystem';
-import { DialogueNode } from '../game/data/npcDialogues';
+import { DialogueNode, GUIDE_DIALOGUE_NODES } from '../game/data/npcDialogues';
+import {
+  CANVAS_DIALOGUE_NODES,
+  CANVAS_NPC_ENTRY_RULES,
+} from '../game/data/generated/canvasDialogues.generated';
+import { START_PLAYER_POS } from '../game/data/paths';
+import { WorldEventRecord } from '../game/data/storyTypes';
 import { InventorySystem } from '../game/systems/InventorySystem';
 import { QuestSystem } from '../game/systems/QuestSystem';
 import { SoundService } from '../game/systems/SoundService';
 import { SpeechService } from '../game/systems/SpeechService';
+import { StoryState } from '../game/systems/StoryState';
+import { StoryStorage } from '../game/systems/StoryStorage';
+import { CharacterAnalysisModal } from '../ui/CharacterAnalysisModal';
 import { HudOverlay } from '../ui/HudOverlay';
-import { DebugPanel } from '../ui/DebugPanel';
+import {
+  DebugPanel,
+  StoryCheckpointInfo,
+  StoryDebugSnapshot,
+} from '../ui/DebugPanel';
 import { TerrainPresetKey } from '../game/textures/TerrainPresets';
+
+const STORY_CHECKPOINTS: readonly StoryCheckpointInfo[] = [
+  {
+    id: 'start_lupo',
+    label: '🏁 1. Spielstart (Weg 7 bei Lupo)',
+    description: 'Kompletter Neustart auf Weg 7 vor Lupo (löscht Spielstand).',
+  },
+  {
+    id: 'arvid_intro',
+    label: '🌲 2. Kreuzung – Erstkontakt mit Arvid',
+    description: 'Direkt vor Waldhüter Arvid (Lupo vorbei, Weg 7 noch vernebelt).',
+  },
+  {
+    id: 'tor_discovery',
+    label: '🏛️ 3. Weg 7 – Vor Steintor & Torpilz',
+    description: 'Nach 1. Arvid-Gespräch, Nebelwand gelichtet, direkt vor Tor & Glimmling.',
+  },
+  {
+    id: 'arvid_mission_question',
+    label: '❓ 4. Kreuzung – Arvids Missions-Frage',
+    description: 'Steintor entdeckt (gate_discovered), bereit für das 2. Arvid-Gespräch.',
+  },
+  {
+    id: 'path1_mine',
+    label: '⛏️ 5. Weg 1 – Morchel & Graumännchen',
+    description: 'Weg 1 freigeschaltet, direkt vor Pilzling Morchel / Silberstollen.',
+  },
+  {
+    id: 'path2_nixie',
+    label: '🧜‍♀️ 6. Weg 2 – Nixe vom Spiegelteich',
+    description: 'Weg 2 freigeschaltet, direkt am Ufer des Spiegelteichs.',
+  },
+  {
+    id: 'path5_entscheider_warn',
+    label: '🔥 7. Weg 5 – Der Entscheider (1 No-Go)',
+    description: 'Setzt 1 No-Go-Mal (zweite Chance) und springt zum Höllenschlund.',
+  },
+  {
+    id: 'path5_hell_ending',
+    label: '💀 8. Höllen-Ende testen (2 No-Gos)',
+    description: 'Triggert sofort das 2.-No-Go-Urteil beim Entscheider.',
+  },
+  {
+    id: 'gate_finale',
+    label: '✨ 9. Finale am Steintor (Charakteranalyse)',
+    description: 'Alle 6 Wege gelöst, direkt vor dem offenen Steintor auf Weg 7.',
+  },
+];
 
 /**
  * Verbindet Spielzustand, Kommunikationssystem, Sprachausgabe, Soundeffekte, Tastatur- und Mauseingabe, Three.js-Szene und DOM-Oberfläche.
@@ -16,6 +77,7 @@ import { TerrainPresetKey } from '../game/textures/TerrainPresets';
 export class GameApp {
   private readonly canvas: HTMLCanvasElement;
   private readonly state: CrossroadsState;
+  private readonly storyStorage: StoryStorage;
   private readonly dialogue: DialogueSystem;
   private readonly inventory: InventorySystem;
   private readonly questSystem: QuestSystem;
@@ -24,6 +86,7 @@ export class GameApp {
   private dialogueAutoTimer: number | null = null;
   private readonly scene: CrossroadsScene;
   private readonly hud: HudOverlay;
+  private readonly analysisModal: CharacterAnalysisModal;
   private readonly debugPanel: DebugPanel;
   private readonly pressedKeys = new Set<string>();
   private animationFrameId = 0;
@@ -55,18 +118,38 @@ export class GameApp {
   private pendingTalkToMushroom: number | null = null;
   private pendingInspectGate = false;
   private pendingToggleChest = false;
-  private pumpkinDialogueTriggeredForCurrentVisit = false;
   private stepDistanceAccumulator = 1.15;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.canvas = canvas;
     this.state = new CrossroadsState();
-    this.dialogue = new DialogueSystem();
+    this.storyStorage = new StoryStorage();
+    const loadedStory = this.storyStorage.load() ?? new StoryState();
+    this.dialogue = new DialogueSystem({
+      nodes: { ...GUIDE_DIALOGUE_NODES, ...CANVAS_DIALOGUE_NODES },
+      entryRules: CANVAS_NPC_ENTRY_RULES,
+      storyState: loadedStory,
+    });
     this.inventory = new InventorySystem();
     this.questSystem = new QuestSystem();
     this.speech = new SpeechService();
     this.sound = new SoundService();
     this.scene = new CrossroadsScene(canvas);
+    this.analysisModal = new CharacterAnalysisModal(uiRoot, {
+      onRestartGame: () => {
+        this.jumpToCheckpoint('start_lupo');
+      },
+    });
+
+    // Gespeicherten Story-Stand auf die 3D-Welt synchronisieren
+    if (loadedStory.isSceneCompleted('arvid_intro') || loadedStory.hasFlag('arvid_met')) {
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+    }
+    if (loadedStory.isSceneCompleted('lupo_intro') || loadedStory.hasFlag('lupo_met')) {
+      this.state.setCreatureFled(true);
+    }
+    this.syncStoryMetaFlags(false);
     this.hud = new HudOverlay(uiRoot, {
       onSelectPath: (pathId) => {
         if (!this.state.isOnClearing()) {
@@ -122,6 +205,9 @@ export class GameApp {
           pendingRewards: this.inventory.getPendingChestRewards(this.dialogue),
         };
       },
+      onOpenCharacterAnalysis: () => {
+        this.openCharacterAnalysis('preview');
+      },
     });
 
     this.debugPanel = new DebugPanel(uiRoot, {
@@ -160,6 +246,11 @@ export class GameApp {
         return disabled;
       },
       isPathBoundaryDisabled: () => this.state.isPathBoundaryDisabled(),
+      getStoryCheckpoints: () => STORY_CHECKPOINTS,
+      onJumpToCheckpoint: (checkpointId) => this.jumpToCheckpoint(checkpointId),
+      getStoryDebugSnapshot: () => this.getStoryDebugSnapshot(),
+      onOpenAnalysisFromDebug: () => this.openCharacterAnalysis('preview'),
+      onResetStorySave: () => this.jumpToCheckpoint('start_lupo'),
     });
 
     window.addEventListener('keydown', this.onKeyDown);
@@ -201,7 +292,6 @@ export class GameApp {
     this.pendingTalkToMushroom = null;
     this.pendingInspectGate = false;
     this.pendingToggleChest = false;
-    this.pumpkinDialogueTriggeredForCurrentVisit = false;
   }
 
   private speakDialogueNode(node: DialogueNode): void {
@@ -209,13 +299,18 @@ export class GameApp {
     const isLupo = speakerLower.includes('lupo') || node.id.startsWith('creature_');
     const isArvid = speakerLower.includes('arvid') || node.id.startsWith('arvid_');
     const isGiant = speakerLower.includes('riese') || node.id.startsWith('giant_');
-    const isDevil = speakerLower.includes('teufel') || node.id.startsWith('devil_');
-    const isGraumaennchen = speakerLower.includes('graumännchen') || node.id.startsWith('miner_');
+    const isDevil =
+      speakerLower.includes('teufel') ||
+      speakerLower.includes('entscheider') ||
+      node.id.startsWith('devil_');
+    const isGraumaennchen =
+      speakerLower.includes('graumännchen') ||
+      node.id.startsWith('miner_') ||
+      node.id.startsWith('grey_');
     const isHunter = speakerLower.includes('jäger') || node.id.startsWith('hunter_');
     const isNixie = speakerLower.includes('nixe') || node.id.startsWith('nixie_');
     const isWoodWoman = speakerLower.includes('weibchen') || node.id.startsWith('wood_');
     const isMushroom = speakerLower.includes('pilzling') || node.id.startsWith('mushroom_');
-    const isPumpkin = speakerLower.includes('kürbis') || node.id.startsWith('pumpkin_');
 
     if (isLupo) {
       // Lupo: flink und hoch
@@ -241,9 +336,6 @@ export class GameApp {
     } else if (isMushroom) {
       // Quirlige Pilzlinge
       this.speech.speak(node.text, { rate: 1.15, pitch: 1.25 });
-    } else if (isPumpkin) {
-      // Mechanischer Kürbisfürst auf dem Stuhl unter dem Dach: tief, gemessen und sonor
-      this.speech.speak(node.text, { rate: 0.92, pitch: 0.78, gender: 'male' });
     } else {
       // Neutrale Erzählerstimme (Tore, Schilder, Felsblöcke)
       this.speech.speak(node.text, { rate: 0.96, pitch: 0.92 });
@@ -288,8 +380,308 @@ export class GameApp {
   private openDialogueNode(startNodeId: string): void {
     const node = this.dialogue.startDialogue(startNodeId);
     if (node) {
+      this.syncStoryMetaFlags(true);
       this.speakDialogueNode(node);
       this.checkDialogueAutoAdvance(node);
+    }
+  }
+
+  /**
+   * Startet das passende Gespräch für einen NPC über die priorisierten Obsidian-Canvas-Regeln
+   * (mit optionalem Fallback auf eine klassische Knoten-ID).
+   */
+  private openNpcDialogue(npcId: string, fallbackNodeId?: string): void {
+    const condContext = {
+      hasItem: (itemId: string) => this.inventory.hasItem(itemId),
+    };
+    const resolved = this.dialogue.resolveEntryNode(npcId, condContext) ?? fallbackNodeId ?? null;
+    if (!resolved) {
+      return;
+    }
+    this.openDialogueNode(resolved);
+  }
+
+  /**
+   * Aktualisiert abgeleitete Meta-Flags (`any_mission_solved`, `all_missions_solved`)
+   * und persistiert den StoryState bei Bedarf in `localStorage`.
+   */
+  private syncStoryMetaFlags(persist = true): void {
+    const story = this.dialogue.getStoryState();
+    const solved = [
+      story.hasFlag('path1_solved'),
+      story.hasFlag('path2_solved'),
+      story.hasFlag('path3_solved'),
+      story.hasFlag('path4_solved'),
+      story.hasFlag('path5_solved'),
+      story.hasFlag('path6_solved'),
+    ];
+    if (solved.some(Boolean)) {
+      story.setFlag('any_mission_solved', true);
+    }
+    if (solved.every(Boolean)) {
+      story.setFlag('all_missions_solved', true);
+    }
+    if (persist) {
+      this.storyStorage.save(story);
+    }
+  }
+
+  /**
+   * Verarbeitet deklarative Welt-Events aus den Obsidian-Canvas-Dialogen (`@do: event:...` / `nogo:...`).
+   */
+  private handleWorldEvents(events: readonly WorldEventRecord[]): void {
+    for (const ev of events) {
+      if (ev.event === 'unblock_path_7') {
+        if (this.state.isPath7GateBlocked()) {
+          this.state.unblockPath7Gate();
+          this.scene.removePath7GateBlockVisual();
+          this.hud.showToast(
+            'Der dichte Nebel im Rücken hat sich gelichtet – der Pfad zum Tor ist nun frei!',
+            4000
+          );
+        }
+      } else if (ev.event === 'unlock_first_mission_1') {
+        this.scene.pulseGemstone(1);
+        this.hud.showToast('💎 Weg 1 (Silberstollen): Der grüne Smaragd am Weganfang ruft dich!', 4200);
+      } else if (ev.event === 'unlock_first_mission_2') {
+        this.scene.pulseGemstone(2);
+        this.hud.showToast('💎 Weg 2 (Nixenteich): Der türkise Aquamarin am Weganfang ruft dich!', 4200);
+      } else if (ev.event === 'unlock_first_mission_4') {
+        this.scene.pulseGemstone(4);
+        this.hud.showToast('💎 Weg 4 (Holzfällerlager): Der Bernsteinkristall am Weganfang ruft dich!', 4200);
+      } else if (ev.event === 'hell_mark_warning') {
+        this.hud.showToast(
+          '🔥 Ein kalter Schauer läuft dir über den Rücken… Der Entscheider hat sich diesen Schritt gemerkt (1. Warnung).',
+          5200
+        );
+      } else if (ev.event === 'trigger_hell_ending') {
+        this.triggerHellEndingSummon();
+      } else if (ev.event === 'show_hell_ending') {
+        this.openCharacterAnalysis('hell');
+      } else if (ev.event === 'open_character_analysis') {
+        this.openCharacterAnalysis('finale');
+      }
+    }
+  }
+
+  private triggerHellEndingSummon(): void {
+    this.closeDialogueAndSpeech();
+    this.clearPendingActions();
+    this.state.removePath5Fire();
+    this.scene.removePath5FireVisual();
+    // Spieler direkt an den Kraterrand vor den Entscheider versetzen
+    const devilPos = this.state.getDevilPosition();
+    const targetX = devilPos.x;
+    const targetZ = devilPos.z - 7.0;
+    const pos = this.state.setPlayerPosition(targetX, targetZ);
+    this.scene.snapCameraToPlayer(pos);
+    this.hud.showToast('🔥 Der Nebel färbt sich blutrot – Der Entscheider ruft dich an den Höllenschlund!', 4800);
+    window.setTimeout(() => {
+      this.openNpcDialogue('teufel', 'devil_hell_ending');
+    }, 650);
+  }
+
+  private openCharacterAnalysis(mode: 'preview' | 'finale' | 'hell'): void {
+    this.closeDialogueAndSpeech();
+    this.hud.closeAllModals();
+    const report = this.dialogue
+      .getPersonalitySystem()
+      .evaluate(this.dialogue.getStoryState());
+    this.analysisModal.open(report, mode);
+  }
+
+  private getStoryDebugSnapshot(): StoryDebugSnapshot {
+    const story = this.dialogue.getStoryState();
+    const report = this.dialogue.getPersonalitySystem().evaluate(story);
+    const o = report.oceanNormalized;
+    const solvedPaths: number[] = [];
+    for (let i = 1; i <= 6; i++) {
+      if (story.hasFlag(`path${i}_solved`)) solvedPaths.push(i);
+    }
+    const serialized = story.toJSON();
+    const flagEntries = Object.entries(serialized.flags)
+      .map(([k, v]) => `${k}=${String(v)}`)
+      .join(', ');
+
+    return {
+      decisionCount: report.decisionCount,
+      hellMarkCount: report.hellMarkCount,
+      oceanSummary: `O:${o.O} · C:${o.C} · E:${o.E} · A:${o.A} · N:${o.N}`,
+      primaryArchetypeLabel: `${report.primaryArchetype.archetype.icon} ${report.primaryArchetype.archetype.title} (${report.primaryArchetype.matchPercent}%)`,
+      solvedPathsLabel: solvedPaths.length > 0 ? `Weg ${solvedPaths.join(', ')} (${solvedPaths.length}/6)` : 'keine (0/6)',
+      flagsSummary: flagEntries,
+    };
+  }
+
+  /**
+   * Springt zu einem vordefinierten Story-Testpunkt im Debug-Menü,
+   * damit jeder Abschnitt direkt ohne Neustart geprüft werden kann.
+   */
+  public jumpToCheckpoint(checkpointId: string): void {
+    this.closeDialogueAndSpeech();
+    this.clearPendingActions();
+    this.analysisModal.close();
+    this.hud.closeAllModals();
+
+    const story = this.dialogue.getStoryState();
+    const teleportTo = (x: number, z: number): void => {
+      this.state.clearTargetPosition();
+      const pos = this.state.setPlayerPosition(x, z);
+      this.scene.snapCameraToPlayer(pos);
+    };
+
+    if (checkpointId === 'start_lupo') {
+      this.storyStorage.clear();
+      this.dialogue.resetCompletedDialogues();
+      this.inventory.reset();
+      this.state.setCreatureFled(false);
+      this.state.setChestOpen(false);
+      this.state.setPath7GateBlocked(true);
+      teleportTo(START_PLAYER_POS.x, START_PLAYER_POS.z);
+      this.hud.showToast('🏁 Spielstand zurückgesetzt – Neustart auf Weg 7 bei Lupo.', 3200);
+      return;
+    }
+
+    if (checkpointId === 'arvid_intro') {
+      this.storyStorage.clear();
+      this.dialogue.resetCompletedDialogues();
+      this.inventory.reset();
+      story.completeScene('lupo_intro');
+      story.setFlag('lupo_met', true);
+      this.state.setCreatureFled(true);
+      this.state.setPath7GateBlocked(true);
+      teleportTo(-1.2, 3.3);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('🌲 Testpunkt: Erstkontakt mit Waldhüter Arvid.', 3000);
+      return;
+    }
+
+    if (checkpointId === 'tor_discovery') {
+      story.completeScene('lupo_intro');
+      story.setFlag('lupo_met', true);
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      this.state.setCreatureFled(true);
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      const gatePos = this.state.getGatePosition();
+      teleportTo(gatePos.x + 2.8, gatePos.z + 2.8);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('🏛️ Testpunkt: Vor Steintor & Torpilz auf Weg 7.', 3000);
+      return;
+    }
+
+    if (checkpointId === 'arvid_mission_question') {
+      story.completeScene('lupo_intro');
+      story.setFlag('lupo_met', true);
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      story.setFlag('gate_discovered', true);
+      story.setFlag('first_mission_started', false);
+      this.state.setCreatureFled(true);
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      teleportTo(-1.2, 3.3);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('❓ Testpunkt: Bereit für Arvids kryptische Missions-Frage!', 3200);
+      return;
+    }
+
+    if (checkpointId === 'path1_mine') {
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      story.setFlag('gate_discovered', true);
+      story.setFlag('first_mission_started', true);
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      this.state.removePath1Boulder();
+      this.scene.removePath1BoulderVisual();
+      const morchelPos = this.state.getMushroomPosition(1);
+      teleportTo(morchelPos.x, morchelPos.z + 2.4);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('⛏️ Testpunkt: Weg 1 bei Pilzling Morchel & Silberstollen.', 3000);
+      return;
+    }
+
+    if (checkpointId === 'path2_nixie') {
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      story.setFlag('gate_discovered', true);
+      story.setFlag('first_mission_started', true);
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      this.state.removePath2Puddle();
+      this.scene.removePath2PuddleVisual();
+      const nixiePos = this.state.getNixiePosition();
+      teleportTo(nixiePos.x - 4.2, nixiePos.z + 0.5);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('🧜‍♀️ Testpunkt: Weg 2 am Spiegelteich der Nixe.', 3000);
+      return;
+    }
+
+    if (checkpointId === 'path5_entscheider_warn') {
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      story.setFlag('gate_discovered', true);
+      story.recordNoGo('mine_sealed');
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      this.state.removePath5Fire();
+      this.scene.removePath5FireVisual();
+      const devilPos = this.state.getDevilPosition();
+      teleportTo(devilPos.x, devilPos.z - 7.0);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('🔥 Testpunkt: Beim Entscheider mit 1 No-Go (Zweite Chance).', 3400);
+      return;
+    }
+
+    if (checkpointId === 'path5_hell_ending') {
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      story.recordNoGo('mine_sealed');
+      story.recordNoGo('nixie_robbed');
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      this.syncStoryMetaFlags(true);
+      this.triggerHellEndingSummon();
+      return;
+    }
+
+    if (checkpointId === 'gate_finale') {
+      story.completeScene('lupo_intro');
+      story.completeScene('arvid_intro');
+      story.setFlag('arvid_met', true);
+      story.setFlag('gate_discovered', true);
+      story.setFlag('first_mission_started', true);
+      for (let i = 1; i <= 6; i++) {
+        story.setFlag(`path${i}_solved`, true);
+      }
+      if (story.getDecisionHistory().length === 0) {
+        story.recordDecision({
+          id: 'cp_demo_1',
+          sceneId: 'path1_graumaennchen',
+          nodeId: 'grey_climax',
+          optionId: 'grey_m3_opt_solo_search',
+          npcId: 'graumaennchen',
+          oceanDelta: { O: 2, C: 2, A: 2 },
+          summaryText: 'Am Silberstollen hast du Neugier und Verantwortung verbunden.',
+        });
+        story.recordDecision({
+          id: 'cp_demo_2',
+          sceneId: 'path3_riese',
+          nodeId: 'giant_dilemma',
+          optionId: 'giant_opt_compromise',
+          npcId: 'riese',
+          oceanDelta: { O: 2, A: 2, C: 1 },
+          summaryText: 'Am Quellenweg hast du einen Ausgleich zwischen Tal und Heimat gesucht.',
+        });
+      }
+      this.state.unblockPath7Gate();
+      this.scene.removePath7GateBlockVisual();
+      const gatePos = this.state.getGatePosition();
+      teleportTo(gatePos.x + 2.8, gatePos.z + 2.8);
+      this.syncStoryMetaFlags(true);
+      this.hud.showToast('✨ Testpunkt: Finale am offenen Steintor! Klicke auf das Tor.', 3800);
     }
   }
 
@@ -299,30 +691,40 @@ export class GameApp {
     const isCreatureDialogue = currentNode?.id.startsWith('creature_') ?? false;
     this.dialogue.closeDialogue();
     this.speech.stop();
-    // Nach Beendigung des Gesprächs springt die Kamera automatisch in den Normalmodus zurück
-    this.scene.setPumpkinFocus(false, true);
     if (isCreatureDialogue) {
       this.triggerCreatureFlee();
     }
   }
 
   private toggleChestWithSound(): void {
+    const story = this.dialogue.getStoryState();
+    const pendingRewards = this.inventory.getPendingChestRewards(this.dialogue);
+    const canOpenChest =
+      story.hasFlag('any_mission_solved') ||
+      pendingRewards.length > 0 ||
+      this.inventory.getUnlockedItems().length > 0;
+
+    // Solange noch keine Mission abgeschlossen wurde, hält Arvid den Spieler von der Truhe fern
+    if (!this.state.isChestOpen() && !canOpenChest) {
+      this.scene.triggerGuideCheers();
+      this.openNpcDialogue('chest');
+      return;
+    }
+
     const nowOpen = this.state.toggleChest();
     if (nowOpen) {
+      story.setFlag('chest_opened', true);
+      this.syncStoryMetaFlags(true);
       this.sound.playChestOpenFanfare();
       const newItems = this.inventory.collectChestRewards(this.dialogue);
       if (newItems.length > 0) {
+        this.scene.triggerPlayerCelebrate();
         for (const item of newItems) {
           this.hud.showToast(
             `🎁 Neues Charakter-Item erhalten: ${item.name}! In deiner Sammlung (🎒) abgelegt.`,
             4500
           );
         }
-      } else if (this.inventory.getUnlockedItems().length === 0) {
-        this.hud.showToast(
-          'Die Schatztruhe ist noch leer. Schließe zuerst eine Wegequest ab, um deine verdiente Belohnung zu empfangen!',
-          4200
-        );
       } else {
         this.hud.showToast('In der Schatztruhe liegt derzeit keine neue Belohnung.', 3200);
       }
@@ -355,19 +757,10 @@ export class GameApp {
   }
 
   /**
-   * Ermittelt anhand des Spielfortschritts den passenden Startknoten für Waldhüter Arvid.
+   * Ermittelt anhand des Spielfortschritts (Obsidian-Canvas-Prioritätsregeln) den passenden Startknoten für Waldhüter Arvid.
    */
   private resolveArvidDialogueNode(): string {
-    if (this.state.isChestOpen() && this.dialogue.canStartDialogue('arvid_after_chest')) {
-      return 'arvid_after_chest';
-    }
-    if (this.dialogue.isDialogueCompleted('giant_root') && this.dialogue.canStartDialogue('arvid_after_giant')) {
-      return 'arvid_after_giant';
-    }
-    if (this.dialogue.canStartDialogue('root')) {
-      return 'root';
-    }
-    return 'arvid_idle';
+    return this.dialogue.resolveEntryNode('arvid') ?? 'arvid_idle';
   }
 
   private initiateTalkToNpc(): void {
@@ -375,7 +768,7 @@ export class GameApp {
     this.scene.triggerGuideCheers();
     if (this.state.isNearNpc()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode(this.resolveArvidDialogueNode());
+      this.openNpcDialogue('arvid', 'root');
     } else {
       this.pendingTalkToNpc = true;
       this.state.setTargetToNpc();
@@ -387,7 +780,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearGreyMan()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('grey_root');
+      this.openNpcDialogue('graumaennchen', 'grey_root');
     } else {
       this.pendingTalkToGreyMan = true;
       this.state.setTargetToGreyMan();
@@ -399,7 +792,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearNixie()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('nixie_root');
+      this.openNpcDialogue('nixe', 'nixie_root');
     } else {
       this.pendingTalkToNixie = true;
       this.state.setTargetToNixie();
@@ -411,7 +804,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearGiant()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('giant_root');
+      this.openNpcDialogue('riese', 'giant_root');
     } else {
       this.pendingTalkToGiant = true;
       this.state.setTargetToGiant();
@@ -423,7 +816,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearWoodWoman()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('wood_woman_root');
+      this.openNpcDialogue('holzweibchen', 'wood_woman_root');
     } else {
       this.pendingTalkToWoodWoman = true;
       this.state.setTargetToWoodWoman();
@@ -435,7 +828,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearDevil()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('devil_root');
+      this.openNpcDialogue('teufel', 'devil_root');
     } else {
       this.pendingTalkToDevil = true;
       this.state.setTargetToDevil();
@@ -447,7 +840,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearWildHunter()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('hunter_root');
+      this.openNpcDialogue('wilderjaeger', 'hunter_root');
     } else {
       this.pendingTalkToWildHunter = true;
       this.state.setTargetToWildHunter();
@@ -459,7 +852,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearWoodWomanLodge()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('wood_lodge_root');
+      this.openNpcDialogue('holzweibchen_lodge', 'wood_lodge_root');
     } else {
       this.pendingTalkToWoodWomanLodge = true;
       this.state.setTargetToWoodWomanLodge();
@@ -471,7 +864,7 @@ export class GameApp {
     this.closeDialogueAndSpeech();
     if (this.state.isNearGate()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('gate_root');
+      this.openNpcDialogue('tor', 'gate_root');
     } else {
       this.pendingInspectGate = true;
       this.state.setTargetToGate();
@@ -497,7 +890,7 @@ export class GameApp {
     this.scene.startCreatureHobbing();
     if (this.state.isNearCreature()) {
       this.state.clearTargetPosition();
-      this.openDialogueNode('creature_root');
+      this.openNpcDialogue('lupo', 'creature_root');
     } else {
       this.pendingTalkToCreature = true;
       this.state.setTargetToCreature();
@@ -514,16 +907,11 @@ export class GameApp {
   }
 
   private resolveMushroomDialogueNode(pathId: number): string {
+    if (pathId === 1) {
+      return this.dialogue.resolveEntryNode('morchel') ?? 'mushroom_1_root';
+    }
     if (pathId === 7) {
-      if (
-        this.dialogue.isDialogueCompleted('mushroom_7_root') ||
-        this.dialogue.isDialogueCompleted('mushroom_7_pruefungen') ||
-        this.dialogue.isDialogueCompleted('mushroom_7_tor') ||
-        this.dialogue.isDialogueCompleted('mushroom_7_diskurs') ||
-        !this.dialogue.canStartDialogue('mushroom_7_root')
-      ) {
-        return 'mushroom_7_idle';
-      }
+      return this.dialogue.resolveEntryNode('torpilz') ?? 'mushroom_7_idle';
     }
     return `mushroom_${pathId}_root`;
   }
@@ -544,21 +932,21 @@ export class GameApp {
   private handleDialogueOption(optionIndex: number): void {
     const currentNode = this.dialogue.getCurrentNode();
     const isCreatureDialogue = currentNode?.id.startsWith('creature_') ?? false;
-    const { node, action } = this.dialogue.selectOption(optionIndex);
+    const { node, action, worldEvents } = this.dialogue.selectOption(optionIndex, {
+      hasItem: (itemId) => this.inventory.hasItem(itemId),
+    });
+
+    this.syncStoryMetaFlags(true);
+
     if (node) {
       this.speakDialogueNode(node);
       this.checkDialogueAutoAdvance(node);
     } else {
       this.clearDialogueAutoTimer();
       this.speech.stop();
-      // Gespräch zu Ende geführt: Kamera springt automatisch in den Normalmodus zurück
-      this.scene.setPumpkinFocus(false, true);
       if (isCreatureDialogue || action?.type === 'creature_flee') {
         this.triggerCreatureFlee();
       }
-    }
-    if (action?.type === 'close') {
-      this.scene.setPumpkinFocus(false, true);
     }
     if (action?.type === 'creature_flee') {
       this.triggerCreatureFlee();
@@ -581,8 +969,17 @@ export class GameApp {
       this.initiateInspectGate();
     }
 
-    // Wenn der Erstkontakt mit Waldhüter Arvid geführt wurde, wird die Sperre im Rücken zum Tor aufgehoben
-    if (this.state.isPath7GateBlocked() && this.dialogue.isDialogueCompleted('root')) {
+    // Deklarative Welt-Events aus dem Obsidian-Canvas verarbeiten (z. B. unblock_path_7, No-Go, Steintor-Analyse)
+    this.handleWorldEvents(worldEvents);
+
+    // Fallback: Wenn der Erstkontakt mit Waldhüter Arvid geführt wurde, wird die Sperre im Rücken zum Tor aufgehoben
+    const story = this.dialogue.getStoryState();
+    if (
+      this.state.isPath7GateBlocked() &&
+      (story.isSceneCompleted('arvid_intro') ||
+        story.hasFlag('arvid_met') ||
+        this.dialogue.isDialogueCompleted('root'))
+    ) {
       this.state.unblockPath7Gate();
       this.scene.removePath7GateBlockVisual();
       this.hud.showToast('Der dichte Nebel im Rücken hat sich gelichtet – der Pfad zum Tor ist nun frei!', 4000);
@@ -594,6 +991,10 @@ export class GameApp {
     const key = event.key.toLowerCase();
 
     if (event.key === 'Escape') {
+      if (this.analysisModal.isOpen()) {
+        this.analysisModal.close();
+        return;
+      }
       if (this.dialogue.isOpen()) {
         this.closeDialogueAndSpeech();
         return;
@@ -602,6 +1003,16 @@ export class GameApp {
         this.hud.closeAllModals();
         return;
       }
+    }
+
+    // Charakteranalyse-Zwischenbilanz per Taste C umschalten
+    if (key === 'c' && !this.dialogue.isOpen()) {
+      if (this.analysisModal.isOpen()) {
+        this.analysisModal.close();
+      } else {
+        this.openCharacterAnalysis('preview');
+      }
+      return;
     }
 
     // Tagebuch & Quests per Taste J umschalten
@@ -1136,8 +1547,7 @@ export class GameApp {
   };
 
   private handleInput(dtSeconds: number): void {
-    const speedMultiplier = this.state.getPlayerSpeedMultiplier();
-    const speed = 6.5 * speedMultiplier * dtSeconds;
+    const speed = 6.5 * dtSeconds;
     let forward = 0;
     let strafe = 0;
 
@@ -1206,43 +1616,43 @@ export class GameApp {
       if (this.pendingTalkToGreyMan && this.state.isNearGreyMan()) {
         this.pendingTalkToGreyMan = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('grey_root');
+        this.openNpcDialogue('graumaennchen', 'grey_root');
       }
       if (this.pendingTalkToNixie && this.state.isNearNixie()) {
         this.pendingTalkToNixie = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('nixie_root');
+        this.openNpcDialogue('nixe', 'nixie_root');
       }
       if (this.pendingTalkToGiant && this.state.isNearGiant()) {
         this.pendingTalkToGiant = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('giant_root');
+        this.openNpcDialogue('riese', 'giant_root');
       }
       if (this.pendingTalkToWoodWoman && this.state.isNearWoodWoman()) {
         this.pendingTalkToWoodWoman = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('wood_woman_root');
+        this.openNpcDialogue('holzweibchen', 'wood_woman_root');
       }
       if (this.pendingTalkToDevil && this.state.isNearDevil()) {
         this.pendingTalkToDevil = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('devil_root');
+        this.openNpcDialogue('teufel', 'devil_root');
       }
       if (this.pendingTalkToWildHunter && this.state.isNearWildHunter()) {
         this.pendingTalkToWildHunter = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('hunter_root');
+        this.openNpcDialogue('wilderjaeger', 'hunter_root');
       }
       if (this.pendingTalkToWoodWomanLodge && this.state.isNearWoodWomanLodge()) {
         this.pendingTalkToWoodWomanLodge = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('wood_lodge_root');
+        this.openNpcDialogue('holzweibchen_lodge', 'wood_lodge_root');
       }
       if (this.pendingTalkToCreature && this.state.isNearCreature()) {
         this.pendingTalkToCreature = false;
         this.state.clearTargetPosition();
         this.scene.startCreatureHobbing();
-        this.openDialogueNode('creature_root');
+        this.openNpcDialogue('lupo', 'creature_root');
       }
       if (
         this.pendingTalkToMushroom !== null &&
@@ -1257,7 +1667,7 @@ export class GameApp {
       if (this.pendingInspectGate && this.state.isNearGate()) {
         this.pendingInspectGate = false;
         this.state.clearTargetPosition();
-        this.openDialogueNode('gate_root');
+        this.openNpcDialogue('tor', 'gate_root');
       }
       if (this.pendingToggleChest && this.state.isNearChest()) {
         this.pendingToggleChest = false;
@@ -1270,25 +1680,6 @@ export class GameApp {
     if (this.state.isPath7GateBlocked() && this.dialogue.isDialogueCompleted('root')) {
       this.state.unblockPath7Gate();
       this.scene.removePath7GateBlockVisual();
-    }
-
-    // Automatische Auslösung: Erreicht der Spieler 3 Stufen vor dem Treppenende des Turms den Thronbereich?
-    if (this.state.isPlayerAtPumpkinDialogueTrigger()) {
-      if (!this.dialogue.isOpen() && !this.pumpkinDialogueTriggeredForCurrentVisit) {
-        this.pumpkinDialogueTriggeredForCurrentVisit = true;
-        this.state.clearTargetPosition();
-        this.scene.setPumpkinFocus(true);
-        this.openDialogueNode('pumpkin_root');
-      }
-    } else {
-      // Sobald der Spieler den Barriere-Bereich verlässt (z. B. Treppe hinabgeht), wird der Trigger reaktiviert
-      this.pumpkinDialogueTriggeredForCurrentVisit = false;
-    }
-
-    // Sobald das Gespräch beendet ist (egal ob durch Antwortauswahl oder Abbruch),
-    // springt die Kamera garantiert automatisch in den Normalmodus zurück
-    if (!this.dialogue.isOpen() && this.scene.isPumpkinFocus()) {
-      this.scene.setPumpkinFocus(false, true);
     }
 
     const newPos = this.state.getPlayerPosition();

@@ -1,24 +1,31 @@
 {
 	"nodes":[
-		{"id":"creature_root","x":220,"y":0,"width":360,"height":140,"type":"text","text":"### 🦊 Lupo (Start)\n\n> „Oh je. Er wird dich fressen!“\n\n*Hüterling auf Weg 7*","color":"3"},
-		{"id":"creature_node_1","x":-160,"y":260,"width":320,"height":130,"type":"text","text":"### 🦊 Lupo\n\n> „Na ER!“","color":"5"},
-		{"id":"creature_node_2","x":600,"y":260,"width":320,"height":130,"type":"text","text":"### 🦊 Lupo\n\n> „Lupo.“","color":"5"},
-		{"id":"creature_node_1_1","x":-380,"y":520,"width":300,"height":140,"type":"text","text":"### 🦊 Lupo\n\n> „Das ist ein Problem.“\n\n*(schaltet automatisch weiter)*","color":"6"},
-		{"id":"creature_node_1_2","x":40,"y":520,"width":300,"height":140,"type":"text","text":"### 🦊 Lupo\n\n> „Lieber nicht.“\n\n*(schaltet automatisch weiter)*","color":"6"},
-		{"id":"creature_node_2_1","x":460,"y":520,"width":300,"height":140,"type":"text","text":"### 🦊 Lupo\n\n> „Deine Mutter du Nullchecker.“\n\n*(schaltet automatisch weiter)*","color":"6"},
-		{"id":"creature_node_2_2","x":880,"y":520,"width":300,"height":140,"type":"text","text":"### 🦊 Lupo\n\n> „Ja, du mich auch du Komiker.“\n\n*(schaltet automatisch weiter)*","color":"6"},
-		{"id":"creature_final","x":220,"y":790,"width":360,"height":150,"type":"text","text":"### 🦊 Lupo (Finale)\n\n> „Viel Spaß noch hier, du Opfer!“\n\n*(automatischer Abgang in den Wald)*","color":"1"}
+		{"id":"creature_root","type":"text","text":"### 🦊 Lupo (Start)\n\n> „Oh je. Er wird dich fressen!“\n\n*Hüterling auf Weg 7*\n@npc: lupo\n@scene: lupo_intro\n@storyManaged: true\n@priority: 100\n@when: !scene.lupo_intro","x":220,"y":0,"width":400,"height":240,"color":"3"},
+		{"id":"lupo_opt_wer","type":"text","text":"Wer?\n@ocean: N+1","x":-80,"y":310,"width":260,"height":95,"color":"1"},
+		{"id":"lupo_opt_wer_bist_du","type":"text","text":"Wer bist du denn?\n@ocean: O+1, E+1","x":620,"y":310,"width":260,"height":95,"color":"1"},
+		{"id":"creature_node_1","type":"text","text":"### 🦊 Lupo\n\n> „Na ER!“","x":-110,"y":470,"width":320,"height":150,"color":"5"},
+		{"id":"creature_node_2","type":"text","text":"### 🦊 Lupo\n\n> „Lupo.“","x":590,"y":470,"width":320,"height":150,"color":"5"},
+		{"id":"lupo_opt_1_1","type":"text","text":"Kenn ich nicht.","x":-360,"y":690,"width":250,"height":90,"color":"1"},
+		{"id":"lupo_opt_1_2","type":"text","text":"Gehts genauer?","x":20,"y":690,"width":250,"height":90,"color":"1"},
+		{"id":"lupo_opt_2_1","type":"text","text":"Ich meine, was bist du?","x":420,"y":690,"width":260,"height":90,"color":"1"},
+		{"id":"lupo_opt_2_2","type":"text","text":"Wie der VW?","x":810,"y":690,"width":250,"height":90,"color":"1"},
+		{"id":"creature_node_1_1","type":"text","text":"### 🦊 Lupo (Abgang)\n\n> „Noch nicht. Aber du bist hier. Also wirst ihn noch kennenlernen. Schon bald. Bis dahin genieße die Zeit!“\n\n@do: complete:lupo_intro, flag.lupo_met=true\n@autoAction: creature_flee 3800","x":-390,"y":850,"width":320,"height":260,"color":"4"},
+		{"id":"creature_node_1_2","type":"text","text":"### 🦊 Lupo (Abgang)\n\n> „Lieber nicht. Er mag es nicht, wenn über ihn gesprochen wird. Und er hört und sieht alles. Ich muss los.“\n\n@do: complete:lupo_intro, flag.lupo_met=true\n@autoAction: creature_flee 3800","x":-10,"y":850,"width":320,"height":260,"color":"4"},
+		{"id":"creature_node_2_1","type":"text","text":"### 🦊 Lupo (Abgang)\n\n> „Deine Mutter du Nullchecker. Viel Spaß noch hier, du Opfer!“\n\n@do: complete:lupo_intro, flag.lupo_met=true\n@autoAction: creature_flee 3200","x":385,"y":850,"width":320,"height":260,"color":"4"},
+		{"id":"creature_node_2_2","type":"text","text":"### 🦊 Lupo (Abgang)\n\n> „Ja, du mich auch du Komiker. Weißt du, Witzbolde sind hier sehr beliebt. Vor allem als Beilage. Wohl bekomms.“\n\n@do: complete:lupo_intro, flag.lupo_met=true\n@autoAction: creature_flee 4200","x":780,"y":850,"width":320,"height":260,"color":"4"}
 	],
 	"edges":[
-		{"id":"edge_root_to_1","fromNode":"creature_root","fromSide":"bottom","toNode":"creature_node_1","toSide":"top","toEnd":"arrow","label":"1. Wer?"},
-		{"id":"edge_root_to_2","fromNode":"creature_root","fromSide":"bottom","toNode":"creature_node_2","toSide":"top","toEnd":"arrow","label":"2. Wer bist du denn?"},
-		{"id":"edge_1_to_1_1","fromNode":"creature_node_1","fromSide":"bottom","toNode":"creature_node_1_1","toSide":"top","toEnd":"arrow","label":"1.1 Kenn ich nicht"},
-		{"id":"edge_1_to_1_2","fromNode":"creature_node_1","fromSide":"bottom","toNode":"creature_node_1_2","toSide":"top","toEnd":"arrow","label":"1.2 Gehts genauer?"},
-		{"id":"edge_2_to_2_1","fromNode":"creature_node_2","fromSide":"bottom","toNode":"creature_node_2_1","toSide":"top","toEnd":"arrow","label":"2.1 Ich meine, was bist du?"},
-		{"id":"edge_2_to_2_2","fromNode":"creature_node_2","fromSide":"bottom","toNode":"creature_node_2_2","toSide":"top","toEnd":"arrow","label":"2.2 Wie der VW?"},
-		{"id":"edge_1_1_to_final","fromNode":"creature_node_1_1","fromSide":"bottom","toNode":"creature_final","toSide":"top","toEnd":"arrow","label":"(automatisch)"},
-		{"id":"edge_1_2_to_final","fromNode":"creature_node_1_2","fromSide":"bottom","toNode":"creature_final","toSide":"top","toEnd":"arrow","label":"(automatisch)"},
-		{"id":"edge_2_1_to_final","fromNode":"creature_node_2_1","fromSide":"bottom","toNode":"creature_final","toSide":"top","toEnd":"arrow","label":"(automatisch)"},
-		{"id":"edge_2_2_to_final","fromNode":"creature_node_2_2","fromSide":"bottom","toNode":"creature_final","toSide":"top","toEnd":"arrow","label":"(automatisch)"}
+		{"id":"e_lupo_r1","fromNode":"creature_root","fromSide":"bottom","toNode":"lupo_opt_wer","toSide":"top"},
+		{"id":"e_lupo_r2","fromNode":"creature_root","fromSide":"bottom","toNode":"lupo_opt_wer_bist_du","toSide":"top"},
+		{"id":"e_lupo_o1","fromNode":"lupo_opt_wer","fromSide":"bottom","toNode":"creature_node_1","toSide":"top"},
+		{"id":"e_lupo_o2","fromNode":"lupo_opt_wer_bist_du","fromSide":"bottom","toNode":"creature_node_2","toSide":"top"},
+		{"id":"e_lupo_1a","fromNode":"creature_node_1","fromSide":"bottom","toNode":"lupo_opt_1_1","toSide":"top"},
+		{"id":"e_lupo_1b","fromNode":"creature_node_1","fromSide":"bottom","toNode":"lupo_opt_1_2","toSide":"top"},
+		{"id":"e_lupo_2a","fromNode":"creature_node_2","fromSide":"bottom","toNode":"lupo_opt_2_1","toSide":"top"},
+		{"id":"e_lupo_2b","fromNode":"creature_node_2","fromSide":"bottom","toNode":"lupo_opt_2_2","toSide":"top"},
+		{"id":"e_lupo_11","fromNode":"lupo_opt_1_1","fromSide":"bottom","toNode":"creature_node_1_1","toSide":"top"},
+		{"id":"e_lupo_12","fromNode":"lupo_opt_1_2","fromSide":"bottom","toNode":"creature_node_1_2","toSide":"top"},
+		{"id":"e_lupo_21","fromNode":"lupo_opt_2_1","fromSide":"bottom","toNode":"creature_node_2_1","toSide":"top"},
+		{"id":"e_lupo_22","fromNode":"lupo_opt_2_2","fromSide":"bottom","toNode":"creature_node_2_2","toSide":"top"}
 	]
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PATH_4_LOG_POS } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface PathLogEntity {
@@ -51,10 +51,8 @@ export function createPathLog(options?: { lazy?: boolean }): PathLogEntity {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/fallen log 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/fallen log 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Skalierung: Stamm auf 3.6m verlängern, um den Pfad quer vollflächig abzuriegeln
@@ -86,12 +84,10 @@ export function createPathLog(options?: { lazy?: boolean }): PathLogEntity {
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Baumstamm-Modell konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

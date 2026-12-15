@@ -22,42 +22,51 @@ export interface MushroomClusterEntity {
 export class MushroomMaterialCache {
   private static instance: MushroomMaterialCache;
 
-  public readonly stemMat = new THREE.MeshLambertMaterial({
-    color: 0xf0ebd8,
+  public readonly stemMat = new THREE.MeshStandardMaterial({
+    color: 0xf7f1e1,
+    roughness: 0.82,
+    metalness: 0.0,
     flatShading: true,
   });
 
-  public readonly stemBoleteMat = new THREE.MeshLambertMaterial({
-    color: 0xdfd3b8,
+  public readonly stemBoleteMat = new THREE.MeshStandardMaterial({
+    color: 0xece0c6,
+    roughness: 0.84,
+    metalness: 0.0,
     flatShading: true,
   });
 
-  public readonly flyAgaricCapMat = new THREE.MeshLambertMaterial({
-    color: 0xc82a24,
+  public readonly flyAgaricCapMat = new THREE.MeshStandardMaterial({
+    color: 0xd9382e,
+    roughness: 0.58,
+    metalness: 0.0,
     flatShading: true,
   });
 
-  public readonly dotMat = new THREE.MeshLambertMaterial({
-    color: 0xffffff,
+  public readonly dotMat = new THREE.MeshStandardMaterial({
+    color: 0xfffdf6,
+    roughness: 0.72,
+    metalness: 0.0,
   });
 
-  public readonly boleteCapMat = new THREE.MeshLambertMaterial({
-    color: 0x543216,
+  public readonly boleteCapMat = new THREE.MeshStandardMaterial({
+    color: 0x8e562c,
+    roughness: 0.68,
+    metalness: 0.0,
     flatShading: true,
   });
 
-  public readonly boleteSpongeMat = new THREE.MeshLambertMaterial({
-    color: 0xd9c88b,
+  public readonly boleteSpongeMat = new THREE.MeshStandardMaterial({
+    color: 0xe8d89e,
+    roughness: 0.86,
+    metalness: 0.0,
     flatShading: true,
   });
 
-  public readonly chanterelleMat = new THREE.MeshLambertMaterial({
-    color: 0xeda321,
-    flatShading: true,
-  });
-
-  public readonly mossMat = new THREE.MeshLambertMaterial({
-    color: 0x2d4f25,
+  public readonly chanterelleMat = new THREE.MeshStandardMaterial({
+    color: 0xf5b432,
+    roughness: 0.70,
+    metalness: 0.0,
     flatShading: true,
   });
 
@@ -86,7 +95,6 @@ export function buildMergedMushroomClusters(spots: MushroomClusterOptions[]): TH
   const boleteCapGeos: THREE.BufferGeometry[] = [];
   const boleteSpongeGeos: THREE.BufferGeometry[] = [];
   const chanterelleGeos: THREE.BufferGeometry[] = [];
-  const mossGeos: THREE.BufferGeometry[] = [];
 
   const tempMatrix = new THREE.Matrix4();
   const tempPos = new THREE.Vector3();
@@ -100,17 +108,8 @@ export function buildMergedMushroomClusters(spots: MushroomClusterOptions[]): TH
     const baseScale = spot.scale ?? 1.0;
     const rotY = spot.rotationY ?? 0;
     const type = spot.type ?? 'fly_agaric';
-    const baseY = getTerrainHeight(sx, sz);
 
-    // Moospolster
-    const mossGeom = new THREE.CylinderGeometry(0.24 * baseScale, 0.3 * baseScale, 0.02 * baseScale, 7);
-    tempPos.set(sx, baseY + 0.01 * baseScale, sz);
-    tempEuler.set(0, rotY, 0);
-    tempQuat.setFromEuler(tempEuler);
-    tempMatrix.compose(tempPos, tempQuat, tempScale);
-    mossGeom.applyMatrix4(tempMatrix);
-    mossGeos.push(mossGeom);
-
+    // Pilze wachsen ohne künstliche dunkle Moosplatte direkt aus dem Wiesenboden
     const shroomConfigs = [
       { x: 0, z: 0, s: 1.0, rx: 0.04, rz: -0.06 },
       { x: 0.11 * baseScale, z: 0.06 * baseScale, s: 0.68, rx: 0.12, rz: 0.14 },
@@ -131,9 +130,9 @@ export function buildMergedMushroomClusters(spots: MushroomClusterOptions[]): TH
       const my = getTerrainHeight(mx, mz);
 
       if (subType === 'bolete') {
-        // Stiel
-        const stemGeom = new THREE.CylinderGeometry(0.055 * s, 0.085 * s, 0.26 * s, 6);
-        tempPos.set(mx, my + 0.13 * s, mz);
+        // Stiel (3.5 cm tief in den Wiesenboden verankert)
+        const stemGeom = new THREE.CylinderGeometry(0.055 * s, 0.088 * s, 0.295 * s, 6);
+        tempPos.set(mx, my + 0.112 * s, mz);
         tempEuler.set(cfg.rx, rotY, cfg.rz);
         tempQuat.setFromEuler(tempEuler);
         tempMatrix.compose(tempPos, tempQuat, tempScale);
@@ -154,9 +153,9 @@ export function buildMergedMushroomClusters(spots: MushroomClusterOptions[]): TH
         capGeom.applyMatrix4(tempMatrix);
         boleteCapGeos.push(capGeom);
       } else if (subType === 'chanterelle') {
-        // Pfifferling
-        const stemGeom = new THREE.CylinderGeometry(0.095 * s, 0.032 * s, 0.22 * s, 6);
-        tempPos.set(mx, my + 0.11 * s, mz);
+        // Pfifferling (3 cm tief im Boden verankert)
+        const stemGeom = new THREE.CylinderGeometry(0.095 * s, 0.032 * s, 0.25 * s, 6);
+        tempPos.set(mx, my + 0.095 * s, mz);
         tempEuler.set(cfg.rx, rotY, cfg.rz);
         tempQuat.setFromEuler(tempEuler);
         tempMatrix.compose(tempPos, tempQuat, tempScale);
@@ -169,9 +168,9 @@ export function buildMergedMushroomClusters(spots: MushroomClusterOptions[]): TH
         capGeom.applyMatrix4(tempMatrix);
         chanterelleGeos.push(capGeom);
       } else {
-        // Fliegenpilz: Stiel
-        const stemGeom = new THREE.CylinderGeometry(0.032 * s, 0.046 * s, 0.28 * s, 6);
-        tempPos.set(mx, my + 0.14 * s, mz);
+        // Fliegenpilz: Stiel (3.5 cm tief im Boden verankert)
+        const stemGeom = new THREE.CylinderGeometry(0.032 * s, 0.048 * s, 0.315 * s, 6);
+        tempPos.set(mx, my + 0.122 * s, mz);
         tempEuler.set(cfg.rx, rotY, cfg.rz);
         tempQuat.setFromEuler(tempEuler);
         tempMatrix.compose(tempPos, tempQuat, tempScale);
@@ -227,7 +226,6 @@ export function buildMergedMushroomClusters(spots: MushroomClusterOptions[]): TH
   mergeAndAdd(boleteCapGeos, mats.boleteCapMat, 'MergedMushroomBoleteCaps');
   mergeAndAdd(boleteSpongeGeos, mats.boleteSpongeMat, 'MergedMushroomSponges');
   mergeAndAdd(chanterelleGeos, mats.chanterelleMat, 'MergedMushroomChanterelles');
-  mergeAndAdd(mossGeos, mats.mossMat, 'MergedMushroomMoss');
 
   return group;
 }

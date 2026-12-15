@@ -15,11 +15,6 @@ import {
   PATH_5_FIRE_POS,
   PATH_6_WAYPOINTS,
   PATH_7_WAYPOINTS,
-  MAZE_CONNECT_WAYPOINTS,
-  HEDGE_MAZE_CONFIG,
-  HEDGE_MAZE_GRID,
-  HEDGE_MAZE_EXIT,
-  HEDGE_MAZE_TOWER_CLEARING,
   PathPoint2D,
 } from '../data/paths';
 
@@ -257,63 +252,60 @@ export function createTerrainSplatMap(): THREE.CanvasTexture | null {
     ctx.filter = 'none';
   }
 
-  // 3. Hart begrenzter weißer Marmorkies-Verbindungsweg von Weg 7 zum Hecken-Labyrinth
-  const marbleConnectPts = MAZE_CONNECT_WAYPOINTS.map((pt) => worldToPx(pt.x, pt.z, size));
-  if (marbleConnectPts.length >= 2) {
-    const pathWidthPx = (1.54 / 240) * size; // Exakte 1.54m Gehbreite (schließt bündig an die 14cm-Steinborden an)
-    ctx.lineWidth = pathWidthPx;
-    ctx.strokeStyle = 'rgb(0, 0, 255)';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(marbleConnectPts[0].x, marbleConnectPts[0].y);
-    for (let i = 1; i < marbleConnectPts.length; i++) {
-      ctx.lineTo(marbleConnectPts[i].x, marbleConnectPts[i].y);
-    }
-    ctx.stroke();
+  // 3. ALPINE SCHNEEZONE IN DER GESAMTEN WELT UM DAS BERGWERK (BLAU-KANAL)
+  // Mittels 'lighter' (additives Blending) wird der Blaukanal beigemischt, ohne Rot (Weg) oder Grün (Lava) zu beschädigen.
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Flächendeckender Schneebereich rund um das Bergwerk und den gesamten Nordost-Wald ab den ersten Schneebäumen (z <= -30m):
+  // Deckt Wiesen, Waldboden, Berghänge und Weg 1 gleichermaßen ab, mit weichem, fließendem Übergang.
+  if (canUseFilter) {
+    // 22px Blur bei 2048px entspricht ca. 2.5m fließendem Übergang im Gelände
+    const blurPx = Math.max(8, Math.round((22 / 2048) * size));
+    ctx.filter = `blur(${blurPx}px)`;
   }
 
-  // 4. Hecken-Labyrinth: Marmorkies NUR in den tatsächlich begehbaren Gängen zeichnen.
-  // Alle Außenwände behalten Wiesenuntergrund (B=0), sodass absolut kein Kies
-  // unter den Außenhecken des Labyrinths nach außen ins Gras hervorschimmern kann!
-  const halfWidth = (HEDGE_MAZE_CONFIG.cols * HEDGE_MAZE_CONFIG.cellSize) / 2;
-  const halfDepth = (HEDGE_MAZE_CONFIG.rows * HEDGE_MAZE_CONFIG.cellSize) / 2;
-  const cellW = (HEDGE_MAZE_CONFIG.cellSize / 240) * size;
+  const snowStartPx = worldToPx(2.0, -32.0, size);
+  const snowEndPx = worldToPx(58.0, -100.0, size);
+  const rectX = Math.min(snowStartPx.x, snowEndPx.x);
+  const rectY = Math.min(snowStartPx.y, snowEndPx.y);
+  const rectW = Math.abs(snowEndPx.x - snowStartPx.x);
+  const rectH = Math.abs(snowEndPx.y - snowStartPx.y);
 
   ctx.fillStyle = 'rgb(0, 0, 255)';
-  for (let r = 0; r < HEDGE_MAZE_CONFIG.rows; r++) {
-    for (let c = 0; c < HEDGE_MAZE_CONFIG.cols; c++) {
-      if (HEDGE_MAZE_GRID[r][c] === 0) {
-        const wx = HEDGE_MAZE_CONFIG.centerPos.x - halfWidth + (c + 0.5) * HEDGE_MAZE_CONFIG.cellSize;
-        const wz = HEDGE_MAZE_CONFIG.centerPos.z - halfDepth + (r + 0.5) * HEDGE_MAZE_CONFIG.cellSize;
-        const px = worldToPx(wx, wz, size);
-        // Leichtes Übermaß von 1.04 für lückenlosen Übergang zwischen benachbarten Gangzellen
-        const w = cellW * 1.04;
-        ctx.fillRect(px.x - w / 2, px.y - w / 2, w, w);
-      }
-    }
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(rectX, rectY, rectW, rectH, (8.0 / 240) * size);
+  } else {
+    ctx.rect(rectX, rectY, rectW, rectH);
   }
-
-  // 5. Verbindungskorridor vom West-Ausgang zum Turm-Vorplatz (exakt 1.5m breit)
-  const mazeExitPx = worldToPx(HEDGE_MAZE_EXIT.x, HEDGE_MAZE_EXIT.z, size);
-  const clearingEdgePx = worldToPx(HEDGE_MAZE_TOWER_CLEARING.x + 4.8, HEDGE_MAZE_TOWER_CLEARING.z, size);
-  ctx.lineWidth = (1.5 / 240) * size;
-  ctx.strokeStyle = 'rgb(0, 0, 255)';
-  ctx.lineCap = 'butt';
-  ctx.beginPath();
-  ctx.moveTo(mazeExitPx.x, mazeExitPx.y);
-  ctx.lineTo(clearingEdgePx.x, clearingEdgePx.y);
-  ctx.stroke();
-
-  // 6. Turm-Vorplatz hinter dem Labyrinth
-  // Innenradius 4.85m schließt bündig an die Innenkante der Vorplatz-Hecke (Radius 5.5m, Dicke 0.95m)
-  // an, ohne nach außen in das Waldgras durchzudrücken.
-  const clearingPx = worldToPx(HEDGE_MAZE_TOWER_CLEARING.x, HEDGE_MAZE_TOWER_CLEARING.z, size);
-  const towerClearingRadiusPx = (4.85 / 240) * size;
-  ctx.fillStyle = 'rgb(0, 0, 255)';
-  ctx.beginPath();
-  ctx.arc(clearingPx.x, clearingPx.y, towerClearingRadiusPx, 0, Math.PI * 2);
   ctx.fill();
+
+  // Zusätzlicher weicher Radial-Kern um das Bergmassiv (22m Radius hält weiten Abstand zu Weg 2 / Nixenteich)
+  const cavePx = worldToPx(CAVE_ENTRANCE_POS.x, CAVE_ENTRANCE_POS.z, size);
+  const snowOuterPx = (22.0 / 240) * size;
+  const mountainSnowGrad = ctx.createRadialGradient(
+    cavePx.x,
+    cavePx.y,
+    (12.0 / 240) * size,
+    cavePx.x,
+    cavePx.y,
+    snowOuterPx
+  );
+  mountainSnowGrad.addColorStop(0.0, 'rgba(0, 0, 255, 1.0)');
+  mountainSnowGrad.addColorStop(0.65, 'rgba(0, 0, 255, 0.85)');
+  mountainSnowGrad.addColorStop(1.0, 'rgba(0, 0, 255, 0.0)');
+
+  ctx.fillStyle = mountainSnowGrad;
+  ctx.beginPath();
+  ctx.arc(cavePx.x, cavePx.y, snowOuterPx, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (canUseFilter) {
+    ctx.filter = 'none';
+  }
+
+  // Zurücksetzen auf Standard-Komposition
+  ctx.globalCompositeOperation = 'source-over';
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.ClampToEdgeWrapping;

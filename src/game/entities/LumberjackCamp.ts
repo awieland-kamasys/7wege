@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 
 export interface LumberjackCampEntity {
   group: THREE.Group;
@@ -15,11 +15,22 @@ export interface LumberjackCampEntity {
  * - Wärmendes, flackerndes Punktlicht im Zentrum des Lagers
  */
 export function createLumberjackCamp(
-  onMeshLoaded?: (object: THREE.Object3D) => void,
+  _onMeshLoaded?: (object: THREE.Object3D) => void,
   options?: { lazy?: boolean }
 ): LumberjackCampEntity {
   const group = new THREE.Group();
   group.name = 'LumberjackCamp';
+
+  // Unsichtbare Low-Poly-Hitbox (spart 37.803 Dreiecke im Raycaster)
+  const hitboxMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 2.4, 12), hitboxMat);
+  hitbox.position.y = 1.2;
+  hitbox.userData = { interactableType: 'lumber_camp' };
+  group.add(hitbox);
 
   // Temporärer dezenter Platzhalter während des GLB-Ladens
   const placeholderMat = new THREE.MeshStandardMaterial({
@@ -31,7 +42,7 @@ export function createLumberjackCamp(
     placeholderMat
   );
   placeholder.position.y = 0.125;
-  placeholder.userData = { interactableType: 'lumber_camp' };
+  placeholder.userData = { isFallback: true };
   group.add(placeholder);
 
   // Wärmendes, lebendig flackerndes Lagerfeuerlicht über der Feuerstelle
@@ -39,28 +50,24 @@ export function createLumberjackCamp(
   fireLight.position.set(0, 0.75, 0);
   group.add(fireLight);
 
-  // Lade das Camp-Scene-Modell
+  // Lade das Camp-Scene-Modell über den zentralen Cache
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/wooden camp scene 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/wooden camp scene 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // 1. Gleichmäßiges Upscaling: Originalgröße ~1.0m wird auf 6.5m vergrößert
         model.scale.setScalar(6.5);
 
-        // 2. Passgenaue Ausrichtung am terrassierten Geländerelief:
-        // Ein minimales Einsinken um 4 cm verankert alle Baumstämme, Pfähle,
-        // Kisten und Zelte bündig und fest in der Grasnarbe des ansteigenden Bodens.
+        // 2. Passgenaue Ausrichtung am terrassierten Geländerelief
         model.updateMatrixWorld(true);
         model.position.set(0, -0.04, 0);
 
-        // 3. Schatten und Interaktivität für alle Meshes
+        // 3. Schatten für alle Meshes
         model.traverse((child) => {
           const mesh = child as THREE.Mesh;
           if (mesh.isMesh) {
@@ -73,10 +80,6 @@ export function createLumberjackCamp(
               mat.roughness = 0.82;
               mat.metalness = 0.08;
             }
-
-            if (onMeshLoaded) {
-              onMeshLoaded(mesh);
-            }
           }
         });
 
@@ -85,12 +88,10 @@ export function createLumberjackCamp(
         placeholder.geometry.dispose();
         placeholderMat.dispose();
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Holzfällercamp-Modell konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

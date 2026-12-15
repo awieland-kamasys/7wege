@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface HuntingLodgeEntity {
@@ -16,7 +16,7 @@ export interface HuntingLodgeEntity {
  * - Schauplatz für den Wilden Jäger und die Holzweibchen
  */
 export function createHuntingLodge(
-  onMeshLoaded?: (mesh: THREE.Mesh) => void,
+  _onMeshLoaded?: (mesh: THREE.Mesh) => void,
   options?: { lazy?: boolean }
 ): HuntingLodgeEntity {
   const group = new THREE.Group();
@@ -33,7 +33,12 @@ export function createHuntingLodge(
     roughness: 0.98,
   });
 
-  const loader = new GLTFLoader();
+  // Unsichtbare Low-Poly-Hitboxen (sparen 75.722 Dreiecke aus Burg + Pflanzkübel im Raycaster)
+  const hitboxMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
 
   // ==========================================
   // 1. MITTELALTERLICHE BURG (medieval castle 3d model neu.glb)
@@ -41,6 +46,11 @@ export function createHuntingLodge(
   const castleGroup = new THREE.Group();
   castleGroup.name = 'MedievalCastle';
   castleGroup.position.set(-2.8, 0, 0.4);
+
+  const castleHitbox = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.2, 6.8), hitboxMat);
+  castleHitbox.position.set(0, 3.1, 0);
+  castleHitbox.userData = { interactableType: 'hunting_lodge' };
+  castleGroup.add(castleHitbox);
 
   // Temporärer Platzhalter während des Ladens (stilisierter Bergfried und Wehrmauer)
   const castleFallback = new THREE.Group();
@@ -52,7 +62,7 @@ export function createHuntingLodge(
   keepFallback.position.set(0, 2.1, -0.6);
   keepFallback.castShadow = true;
   keepFallback.receiveShadow = true;
-  keepFallback.userData = { interactableType: 'hunting_lodge' };
+  keepFallback.userData = { isFallback: true };
   castleFallback.add(keepFallback);
 
   const wallFallback = new THREE.Mesh(
@@ -62,7 +72,7 @@ export function createHuntingLodge(
   wallFallback.position.set(0, 1.3, 0.8);
   wallFallback.castShadow = true;
   wallFallback.receiveShadow = true;
-  wallFallback.userData = { interactableType: 'hunting_lodge' };
+  wallFallback.userData = { isFallback: true };
   castleFallback.add(wallFallback);
 
   castleGroup.add(castleFallback);
@@ -76,6 +86,11 @@ export function createHuntingLodge(
   gardenGroup.name = 'GardenPlanterSet';
   gardenGroup.position.set(2.6, 0, 0.4);
 
+  const gardenHitbox = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 3.6), hitboxMat);
+  gardenHitbox.position.set(0, 0.7, 0);
+  gardenHitbox.userData = { interactableType: 'herb_garden' };
+  gardenGroup.add(gardenHitbox);
+
   // Temporärer Platzhalter während des Ladens
   const gardenFallback = new THREE.Mesh(
     new THREE.BoxGeometry(4.0, 0.45, 3.4),
@@ -84,7 +99,7 @@ export function createHuntingLodge(
   gardenFallback.position.set(0, 0.22, 0);
   gardenFallback.castShadow = true;
   gardenFallback.receiveShadow = true;
-  gardenFallback.userData = { interactableType: 'herb_garden' };
+  gardenFallback.userData = { isFallback: true };
   gardenGroup.add(gardenFallback);
 
   // Sanftes, geheimnisvolles Mondwurz-Licht über dem Pflanzset
@@ -94,7 +109,7 @@ export function createHuntingLodge(
   group.add(gardenGroup);
 
   // ==========================================
-  // ON-DEMAND MODELL-LADEN (Burg + Pflanzkübel)
+  // ON-DEMAND MODELL-LADEN (Burg + Pflanzkübel über zentralen Cache)
   // ==========================================
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
@@ -102,9 +117,8 @@ export function createHuntingLodge(
     isLoadedOrLoading = true;
 
     // 1. Mittelalterliche Burg
-    loader.load(
-      '/assets/models/medieval castle 3d model neu.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/medieval castle 3d model neu.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(8.2);
         model.rotation.y = Math.PI * 0.75;
@@ -124,27 +138,20 @@ export function createHuntingLodge(
               mat.roughness = 0.88;
               mat.metalness = 0.08;
             }
-
-            if (onMeshLoaded) {
-              onMeshLoaded(mesh);
-            }
           }
         });
 
         castleGroup.remove(castleFallback);
         disposeObject3D(castleFallback);
         castleGroup.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Modell medieval castle 3d model neu.glb konnte nicht geladen werden:', err);
-      }
-    );
+      });
 
     // 2. Pflanzkübel-Set
-    loader.load(
-      '/assets/models/garden planter set 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/garden planter set 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(4.0);
         model.updateMatrixWorld(true);
@@ -163,22 +170,16 @@ export function createHuntingLodge(
               mat.roughness = 0.88;
               mat.metalness = 0.05;
             }
-
-            if (onMeshLoaded) {
-              onMeshLoaded(mesh);
-            }
           }
         });
 
         gardenGroup.remove(gardenFallback);
         disposeObject3D(gardenFallback);
         gardenGroup.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Modell garden planter set 3d model.glb konnte nicht geladen werden:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

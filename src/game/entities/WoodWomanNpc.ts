@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
+import { createContactShadow } from '../utils/contactShadow';
 
 export interface WoodWomanNpcEntity {
   group: THREE.Group;
@@ -53,6 +54,17 @@ export function createWoodWomanNpc(
   const group = new THREE.Group();
   group.name = `WoodWomanNpc_${interactableType}`;
 
+  // Minimaler, dezenter Kernschatten eng unter dem Holzweibchen
+  group.add(
+    createContactShadow({
+      shape: 'round',
+      width: 0.54,
+      depth: 0.48,
+      opacity: 0.38,
+      yOffset: 0.009,
+    })
+  );
+
   // 1. Schwebender bernsteinfarbener Gesprächs-Kristall über dem Kopf des Holzweibchens
   const indicatorMat = new THREE.MeshStandardMaterial({
     color: 0xd99b4e,
@@ -66,7 +78,19 @@ export function createWoodWomanNpc(
     indicatorMat
   );
   indicator.position.y = 1.62;
+  indicator.userData = { interactableType };
   group.add(indicator);
+
+  // Unsichtbare Low-Poly-Hitbox für schnelles Raycasting (ohne High-Poly-GLB)
+  const hitboxMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.5, 10), hitboxMat);
+  hitbox.position.y = 0.75;
+  hitbox.userData = { interactableType };
+  group.add(hitbox);
 
   // 2. Temporäre dezente Platzhalter-Geometrie während des Ladens des GLB-Modells
   const fallbackGroup = new THREE.Group();
@@ -80,12 +104,9 @@ export function createWoodWomanNpc(
   );
   fallbackBody.position.y = 0.525;
   fallbackBody.castShadow = true;
-  fallbackBody.userData = { interactableType };
+  fallbackBody.userData = { isFallback: true };
   fallbackGroup.add(fallbackBody);
   group.add(fallbackGroup);
-
-  // Gespeicherte Materialien des geladenen GLB-Modells für den Hover-Effekt
-  const modelMaterials: THREE.MeshStandardMaterial[] = [];
 
   // AnimationMixer für die Waldkreatur
   let mixer: THREE.AnimationMixer | null = null;
@@ -93,16 +114,14 @@ export function createWoodWomanNpc(
   let foldArmsAction: THREE.AnimationAction | null = null;
   let lastTimeSeconds = 0;
 
-  // 3. Lade das GLB-Modell der Waldkreatur
+  // 3. Lade das GLB-Modell der Waldkreatur zentral gecacht (Weg 4 & Weg 6 teilen VRAM & Download)
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      modelPath,
-      (gltf) => {
+    loadCachedGltf(modelPath)
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Skalierung: Originalmodell ist 1.00m hoch -> 1.35x für passende Holzweibchen-Größe (1.35m)
@@ -124,10 +143,9 @@ export function createWoodWomanNpc(
               ? mesh.material
               : [mesh.material];
             for (const mat of mats) {
-              if (mat && 'emissive' in mat) {
+              if (mat && 'roughness' in mat) {
                 const stdMat = mat as THREE.MeshStandardMaterial;
                 stdMat.roughness = 0.82;
-                modelMaterials.push(stdMat);
               }
             }
 
@@ -162,12 +180,10 @@ export function createWoodWomanNpc(
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Holzweibchen-GLB konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options.lazy) {
@@ -202,13 +218,6 @@ export function createWoodWomanNpc(
     indicatorMat.emissiveIntensity = isHighlighted ? 1.25 : 0.6;
     const scale = isHighlighted ? 1.22 : 1.0;
     indicator.scale.set(scale, scale, scale);
-
-    // Dezent warmer Leuchteffekt bei Hover auf dem 3D-Modell
-    const emissiveHex = isHighlighted ? 0x2e3818 : 0x000000;
-    for (const mat of modelMaterials) {
-      mat.emissive.setHex(emissiveHex);
-      mat.emissiveIntensity = isHighlighted ? 0.35 : 0.0;
-    }
 
     // Holzweibchen wendet sich der spielenden Person zu, sobald diese nahe ist;
     // sonst blickt sie zur Standard-Blickrichtung

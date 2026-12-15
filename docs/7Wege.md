@@ -9,6 +9,8 @@ Browsergame mit Three.js für [wanderland.info](https://wanderland.info).
 ## Projektnotizen
 
 - [[Spielkonzept]]
+- [[Dialog-und-Storysystem]]
+- [[OCEAN-Balance]]
 - [[Technische-Entscheidungen]]
 - [[Assets-und-Lizenzen]]
 - [[Veröffentlichung]]

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PATH_2_PUDDLE_POS } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface PathPuddleEntity {
@@ -10,14 +10,15 @@ export interface PathPuddleEntity {
   startDissolve: (onComplete?: () => void) => void;
   isDissolving: () => boolean;
   isRemoved: () => boolean;
+  loadModel?: () => void;
 }
 
 /**
  * Erstellt den magischen Felsenteich / die Wasserbarriere, die Weg 2 (Nixenteich-Pfad) versperrt.
  * Lädt das 3D-Modell `/assets/models/rocky pond 3d model.glb` mit Felsenumrandung,
- * schimmernder Wasserfläche und türkisen Lichtreflexen.
+ * schimmernder Wasserfläche und türkisen Lichtreflexen (unterstützt Lazy Streaming).
  */
-export function createPathPuddle(): PathPuddleEntity {
+export function createPathPuddle(options?: { lazy?: boolean }): PathPuddleEntity {
   const group = new THREE.Group();
   group.name = 'Path2Puddle';
   group.position.set(PATH_2_PUDDLE_POS.x, 0, PATH_2_PUDDLE_POS.z);
@@ -47,48 +48,54 @@ export function createPathPuddle(): PathPuddleEntity {
 
   const modelMaterials: THREE.MeshStandardMaterial[] = [];
 
-  // Lade das detaillierte Rocky-Pond-Modell
-  const loader = new GLTFLoader();
-  loader.load(
-    '/assets/models/rocky pond 3d model.glb',
-    (gltf) => {
-      const model = gltf.scene;
+  // Lade das detaillierte Rocky-Pond-Modell über den zentralen Cache (On-Demand fähig)
+  let isLoadedOrLoading = false;
+  const startLoad = (): void => {
+    if (isLoadedOrLoading) return;
+    isLoadedOrLoading = true;
 
-      // Skalierung: Um 50 % vergrößert (auf 5.1m statt 3.4m), um den Pfad zur Nixe imposant zu sperren
-      model.scale.setScalar(5.1);
+    loadCachedGltf('/assets/models/rocky pond 3d model.glb')
+      .then((gltf) => {
+        const model = gltf.scene;
 
-      // Bounding Box berechnen und Modell passgenau auf Bodenniveau (y = 0) aufsetzen
-      model.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(model);
-      model.position.set(0, -bounds.min.y, 0);
+        // Skalierung: Um 50 % vergrößert (auf 5.1m statt 3.4m), um den Pfad zur Nixe imposant zu sperren
+        model.scale.setScalar(5.1);
 
-      model.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          mesh.userData = { interactableType: 'puddle' };
+        // Bounding Box berechnen und Modell passgenau auf Bodenniveau (y = 0) aufsetzen
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        model.position.set(0, -bounds.min.y, 0);
 
-          if (mesh.material && 'roughness' in mesh.material) {
-            const mat = mesh.material as THREE.MeshStandardMaterial;
-            modelMaterials.push(mat);
+        model.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.isMesh) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { interactableType: 'puddle' };
+
+            if (mesh.material && 'roughness' in mesh.material) {
+              const mat = mesh.material as THREE.MeshStandardMaterial;
+              modelMaterials.push(mat);
+            }
+            pickableMeshes.push(mesh);
           }
-          pickableMeshes.push(mesh);
-        }
-      });
+        });
 
-      // Platzhalter entfernen
-      const idx = pickableMeshes.indexOf(fallbackMesh);
-      if (idx !== -1) pickableMeshes.splice(idx, 1);
-      group.remove(fallbackGroup);
-      disposeObject3D(fallbackGroup);
-      group.add(model);
-    },
-    undefined,
-    (err) => {
-      console.warn('Felsenteich-Modell konnte nicht geladen werden, nutze Platzhalter:', err);
-    }
-  );
+        // Platzhalter entfernen
+        const idx = pickableMeshes.indexOf(fallbackMesh);
+        if (idx !== -1) pickableMeshes.splice(idx, 1);
+        group.remove(fallbackGroup);
+        disposeObject3D(fallbackGroup);
+        group.add(model);
+      })
+      .catch((err) => {
+        console.warn('Felsenteich-Modell konnte nicht geladen werden, nutze Platzhalter:', err);
+      });
+  };
+
+  if (!options?.lazy) {
+    startLoad();
+  }
 
   let state: 'solid' | 'dissolving' | 'removed' = 'solid';
   let dissolveTimer = 0;
@@ -165,5 +172,6 @@ export function createPathPuddle(): PathPuddleEntity {
     startDissolve,
     isDissolving: () => state === 'dissolving',
     isRemoved: () => state === 'removed',
+    loadModel: startLoad,
   };
 }

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 describe('Gestensteuerung Pinch-to-Zoom', () => {
   // Entspricht der Zoom-Formel und Kapselung aus CrossroadsScene & GameApp
-  const MIN_CAMERA_DISTANCE = 5.5;
-  const MAX_CAMERA_DISTANCE = 14.5;
+  const MIN_CAMERA_DISTANCE = 2.8;
+  const MAX_CAMERA_DISTANCE = 12.5;
   const PINCH_ZOOM_FACTOR = 0.018;
 
   function calculatePinchDistance(
@@ -43,16 +43,16 @@ describe('Gestensteuerung Pinch-to-Zoom', () => {
     expect(newDistance).toBeCloseTo(10.0 + 50 * PINCH_ZOOM_FACTOR, 3);
   });
 
-  it('begrenzt das Hineinzoomen auf minimal 5.5 Meter', () => {
-    const initialDistance = 6.0;
+  it('begrenzt das Hineinzoomen auf minimal 2.8 Meter', () => {
+    const initialDistance = 4.0;
     const deltaDistance = 1000; // extremes Auseinanderziehen
     const newDistance = applyZoom(initialDistance, deltaDistance);
 
     expect(newDistance).toBe(MIN_CAMERA_DISTANCE);
   });
 
-  it('begrenzt das Herauszoomen auf maximal 14.5 Meter', () => {
-    const initialDistance = 14.0;
+  it('begrenzt das Herauszoomen auf maximal 12.5 Meter', () => {
+    const initialDistance = 12.0;
     const deltaDistance = -1000; // extremes Zusammenziehen
     const newDistance = applyZoom(initialDistance, deltaDistance);
 

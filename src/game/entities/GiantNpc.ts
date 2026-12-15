@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
+import { createContactShadow } from '../utils/contactShadow';
 
 export interface GiantNpcEntity {
   group: THREE.Group;
@@ -21,6 +22,17 @@ export function createGiantNpc(
   const group = new THREE.Group();
   group.name = 'GiantNpc';
 
+  // Minimaler, dezenter Kernschatten eng unter den Füßen des 6,2m großen Riesen
+  group.add(
+    createContactShadow({
+      shape: 'round',
+      width: 2.15,
+      depth: 1.90,
+      opacity: 0.40,
+      yOffset: 0.014,
+    })
+  );
+
   // 1. Schwebendes Quellwasser-Kristallsymbol über dem Kopf des Riesen
   const indicatorMat = new THREE.MeshStandardMaterial({
     color: 0x7fd4e6,
@@ -31,7 +43,19 @@ export function createGiantNpc(
   });
   const indicator = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), indicatorMat);
   indicator.position.y = 6.65;
+  indicator.userData = { interactableType: 'giant' };
   group.add(indicator);
+
+  // Unsichtbare Low-Poly-Hitbox für schnelles Raycasting
+  const hitboxMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 6.2, 10), hitboxMat);
+  hitbox.position.y = 3.1;
+  hitbox.userData = { interactableType: 'giant' };
+  group.add(hitbox);
 
   // Quellwasser-Lichtschein über dem Riesen
   const giantLight = new THREE.PointLight(0x7fd4e6, 1.4, 12.0);
@@ -50,24 +74,20 @@ export function createGiantNpc(
   );
   fallbackBody.position.y = 2.9;
   fallbackBody.castShadow = true;
-  fallbackBody.userData = { interactableType: 'giant' };
+  fallbackBody.userData = { isFallback: true };
   fallbackGroup.add(fallbackBody);
   group.add(fallbackGroup);
 
-  // Gespeicherte Materialien des geladenen GLB-Modells für den Hover-Effekt
-  const modelMaterials: THREE.MeshStandardMaterial[] = [];
   let loadedModel: THREE.Group | null = null;
 
-  // 3. Lade das GLB-Modell des stilisierten Riesen / Zwerges
+  // 3. Lade das GLB-Modell des stilisierten Riesen / Zwerges über den zentralen Cache
   let isLoadedOrLoading = false;
   const startLoad = (): void => {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/stylized dwarf 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/stylized dwarf 3d model.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         loadedModel = model;
 
@@ -90,10 +110,9 @@ export function createGiantNpc(
               ? mesh.material
               : [mesh.material];
             for (const mat of mats) {
-              if (mat && 'emissive' in mat) {
+              if (mat && 'roughness' in mat) {
                 const stdMat = mat as THREE.MeshStandardMaterial;
                 stdMat.roughness = 0.85;
-                modelMaterials.push(stdMat);
               }
             }
 
@@ -107,12 +126,10 @@ export function createGiantNpc(
         group.remove(fallbackGroup);
         disposeObject3D(fallbackGroup);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Riesen-Modell konnte nicht geladen werden, verwende Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {
@@ -148,15 +165,7 @@ export function createGiantNpc(
     const scale = highlighted ? 1.25 : 1.0;
     indicator.scale.set(scale, scale, scale);
 
-    // Hover-Hervorhebung auf den Modell-Materialien
-    if (modelMaterials.length > 0) {
-      const targetEmissive = highlighted ? 0x205565 : 0x000000;
-      const targetIntensity = highlighted ? 0.45 : 0.0;
-      for (const mat of modelMaterials) {
-        mat.emissive.setHex(targetEmissive);
-        mat.emissiveIntensity = targetIntensity;
-      }
-    }
+    // Die Figur selbst bleibt unverfälscht (kein farbiger Schimmer auf den Originaltexturen)
 
     // Riese wendet sich dem Spieler zu, wenn dieser nahe am Ufer herantritt
     const dx = playerPos.x - group.position.x;

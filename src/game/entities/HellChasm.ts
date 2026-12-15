@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { createVeinedLavaRockTexture } from '../textures/GroundTextures';
 import { disposeObject3D } from '../utils/threeUtils';
 
@@ -161,10 +161,8 @@ export function createHellChasm(
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/lava-crater.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/lava-crater.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         // Kratermodell auf ca. 17.5m Durchmesser und verdoppelte Relief-/Plattformhöhe (15.0 statt 7.5) skalieren
         model.scale.set(17.5, 15.0, 17.5);
@@ -204,12 +202,10 @@ export function createHellChasm(
         craterContentGroup.remove(fallback);
         disposeObject3D(fallback);
         craterContentGroup.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Lavakrater-Modell lava-crater.glb konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

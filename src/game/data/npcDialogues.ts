@@ -1,4 +1,11 @@
 import { SEVEN_PATHS } from './paths';
+import { OceanDelta } from './archetypes';
+import {
+  DialogueOptionTag,
+  DialogueStageCue,
+  StoryCondition,
+  StoryEffect,
+} from './storyTypes';
 
 export type DialogueAction =
   | { type: 'select_path'; pathId: number }
@@ -17,6 +24,18 @@ export interface DialogueOption {
   playerText: string;
   nextNodeId: string | null;
   action?: DialogueAction;
+  /** Optionale Bedingung, wann diese Antwort verfügbar ist */
+  when?: StoryCondition;
+  /** Falls gesetzt, wird die Option bei unerfüllter Bedingung ausgegraut mit diesem Hinweis angezeigt */
+  lockedHint?: string;
+  /** Psychometrische OCEAN-Impulse dieser Entscheidung */
+  ocean?: OceanDelta;
+  /** Deklarative Welt-/Story-Effekte bei Auswahl dieser Option */
+  effects?: readonly StoryEffect[];
+  /** Kurzer Rückblick-Satz für die spätere Charakteranalyse */
+  summary?: string;
+  /** Visuelle Markierung im UI (z. B. Entscheidung vs. Erkundungsfrage) */
+  tag?: DialogueOptionTag;
 }
 
 export interface DialogueNode {
@@ -24,11 +43,22 @@ export interface DialogueNode {
   speaker: string;
   speakerRole: string;
   text: string;
+  /** Optionale Zufallsvarianten für den Sprechtext (z. B. schnoddrige Idle-Abfahrten) */
+  textVariants?: readonly string[];
   options: readonly DialogueOption[];
   autoNextNodeId?: string | null;
   autoAdvanceDelayMs?: number;
   autoAction?: DialogueAction;
   repeatable?: boolean;
+  /** Optionale NPC- und Szenen-Zuordnung für StoryState & OCEAN-Protokollierung */
+  npcId?: string;
+  sceneId?: string;
+  /** Wenn true, wird der Abschluss nicht bei der ersten Antwort erzwungen, sondern explizit über Story-Effekte gesteuert */
+  storyManaged?: boolean;
+  /** Effekte beim Betreten dieses Knotens */
+  onEnter?: readonly StoryEffect[];
+  /** Optionale Regie-Hinweise (Kamera, Animation, Sound) */
+  stage?: DialogueStageCue;
 }
 
 export const GUIDE_NPC_NAME = 'Waldhüter Arvid';
@@ -54,9 +84,6 @@ export const WILD_HUNTER_NPC_ROLE = 'Herr der Jagdhütte';
 
 export const CREATURE_NPC_NAME = 'Lupo';
 export const CREATURE_NPC_ROLE = 'Hüterling auf dem Torweg';
-
-export const PUMPKIN_LORD_NPC_NAME = 'Der Mechanische Kürbis';
-export const PUMPKIN_LORD_NPC_ROLE = 'Thronherr des Turms & Wächter des Labyrinths';
 
 /**
  * Individuelle Hinweise des Waldhüters zu jedem der sieben Wege.
@@ -932,126 +959,6 @@ export function createMushroomCreaturesDialogueTree(): Record<string, DialogueNo
       ],
       autoAction: { type: 'close' },
       autoAdvanceDelayMs: 2500,
-    },
-  };
-}
-
-function createPumpkinDialogueTree(): Record<string, DialogueNode> {
-  return {
-    pumpkin_root: {
-      id: 'pumpkin_root',
-      speaker: PUMPKIN_LORD_NPC_NAME,
-      speakerRole: PUMPKIN_LORD_NPC_ROLE,
-      repeatable: true,
-      text: '*Ratter... klack-klack... zisch!* Du hast mein verschlungenes Labyrinth durchquert und wagst es, die Stufen zu meinem Thron zu erklimmen? Weiter hinauf geht es für dich nicht, Sterblicher!',
-      options: [
-        {
-          id: 'pumpkin-opt-lupo',
-          playerText: 'Lupo auf dem Torweg hat mich vor dir gewarnt!',
-          nextNodeId: 'pumpkin_node_lupo',
-        },
-        {
-          id: 'pumpkin-opt-who',
-          playerText: 'Wer oder was bist du eigentlich?',
-          nextNodeId: 'pumpkin_node_who',
-        },
-        {
-          id: 'pumpkin-opt-why',
-          playerText: 'Warum lässt du mich nicht ganz nach oben?',
-          nextNodeId: 'pumpkin_node_why',
-        },
-        {
-          id: 'pumpkin-opt-leave',
-          playerText: 'Ich sehe mich nur um und gehe wieder hinab. (Gespräch beenden)',
-          nextNodeId: null,
-          action: { type: 'close' },
-        },
-      ],
-    },
-    pumpkin_node_lupo: {
-      id: 'pumpkin_node_lupo',
-      speaker: PUMPKIN_LORD_NPC_NAME,
-      speakerRole: PUMPKIN_LORD_NPC_ROLE,
-      repeatable: true,
-      text: '*Ein metallisches Glucksen hallt durch den Wehrturm.* Haha! Der kleine Angsthase zittert vor jedem Ticken meiner kupfernen Zahnräder! Er fürchtet, ich würde ihn fressen – dabei brauche ich nur etwas Schmieröl und Respekt vor alter Handwerkskunst.',
-      options: [
-        {
-          id: 'pumpkin-opt-lupo-1',
-          playerText: 'Wieso sitzt du hier oben auf diesem Thron?',
-          nextNodeId: 'pumpkin_node_who',
-        },
-        {
-          id: 'pumpkin-opt-lupo-2',
-          playerText: 'Gibt es von hier oben einen Ausweg oder eine Belohnung?',
-          nextNodeId: 'pumpkin_node_why',
-        },
-        {
-          id: 'pumpkin-opt-lupo-3',
-          playerText: 'Gut zu wissen. Ich steige wieder herab.',
-          nextNodeId: null,
-          action: { type: 'close' },
-        },
-      ],
-    },
-    pumpkin_node_who: {
-      id: 'pumpkin_node_who',
-      speaker: PUMPKIN_LORD_NPC_NAME,
-      speakerRole: PUMPKIN_LORD_NPC_ROLE,
-      repeatable: true,
-      text: 'Ich bin der Herrscher des Großen Westens. Aus gedrechseltem Wurzelholz, geschmiedetem Messing und einem Hauch alter Magie erschaffen, wache ich seit Äonen über die Grenze zwischen dem Hecken-Irrwerk und den Sieben Wegen.',
-      options: [
-        {
-          id: 'pumpkin-opt-who-1',
-          playerText: 'Kannst du mir einen Rat für meine Wanderung geben?',
-          nextNodeId: 'pumpkin_node_advice',
-        },
-        {
-          id: 'pumpkin-opt-who-2',
-          playerText: 'Darf ich die Aussichtsplattform betreten?',
-          nextNodeId: 'pumpkin_node_why',
-        },
-        {
-          id: 'pumpkin-opt-who-3',
-          playerText: 'Ich muss weiter. Leb wohl!',
-          nextNodeId: null,
-          action: { type: 'close' },
-        },
-      ],
-    },
-    pumpkin_node_why: {
-      id: 'pumpkin_node_why',
-      speaker: PUMPKIN_LORD_NPC_NAME,
-      speakerRole: PUMPKIN_LORD_NPC_ROLE,
-      repeatable: true,
-      text: 'Halt, halt! Die letzten drei Stufen bleiben versiegelt. Niemand betritt den Thronsaal ungeladen. Doch du hast bewiesen, dass dein Geist nicht im Labyrinth verloren geht – betrachte diese Aussicht als deinen wohlverdienten Lohn!',
-      options: [
-        {
-          id: 'pumpkin-opt-why-1',
-          playerText: 'Welchen Rat hast du für die Sieben Wege?',
-          nextNodeId: 'pumpkin_node_advice',
-        },
-        {
-          id: 'pumpkin-opt-why-2',
-          playerText: 'Verstanden. Ich mache mich auf den Rückweg.',
-          nextNodeId: null,
-          action: { type: 'close' },
-        },
-      ],
-    },
-    pumpkin_node_advice: {
-      id: 'pumpkin_node_advice',
-      speaker: PUMPKIN_LORD_NPC_NAME,
-      speakerRole: PUMPKIN_LORD_NPC_ROLE,
-      repeatable: true,
-      text: 'Horch auf das Ticken der Welt: Nicht jeder gerade Weg führt zum Ziel, und manche Pfade offenbaren ihren wahren Wert erst, wenn du bereit bist umzukehren. Achte auf die Hüter an den Wegenden – ihre Nöte wiegen schwerer als schnelles Gold!',
-      options: [
-        {
-          id: 'pumpkin-opt-advice-1',
-          playerText: 'Vielen Dank für deine Weisheit, mechanischer Freund! (Gespräch beenden)',
-          nextNodeId: null,
-          action: { type: 'close' },
-        },
-      ],
     },
   };
 }
@@ -2470,7 +2377,6 @@ function buildDialogueNodes(): Record<string, DialogueNode> {
   Object.assign(nodes, createFireDialogueTree());
   Object.assign(nodes, createHerbsDialogueTree());
   Object.assign(nodes, createMushroomCreaturesDialogueTree());
-  Object.assign(nodes, createPumpkinDialogueTree());
   return nodes;
 
 

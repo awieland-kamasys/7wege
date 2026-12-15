@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface NixiePondEntity {
@@ -59,11 +59,9 @@ export function createNixiePond(
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
     const pondUrl = '/assets/models/water-lily-pond.glb';
-    loader.load(
-      pondUrl,
-      (gltf) => {
+    loadCachedGltf(pondUrl)
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Modell auf Teichgröße und verdoppelte Höhe skalieren (ca. 10.5m x 10.5m, Höhe 6.8m)
@@ -100,12 +98,10 @@ export function createNixiePond(
         group.remove(fallback);
         disposeObject3D(fallback);
         group.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Seerosenteich-Modell water-lily-pond.glb konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

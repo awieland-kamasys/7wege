@@ -2,119 +2,147 @@
   "nodes": [
     {
       "id": "nixie_root",
-      "x": 200,
+      "x": 160,
       "y": 0,
-      "width": 400,
-      "height": 180,
+      "width": 460,
+      "height": 330,
       "type": "text",
-      "text": "### 🧜‍♀️ Die Nixe vom Spiegelteich (Start)\n\n> „Sei gegrüßt, Wanderer im Nebelwald! Du stehst am Ufer des stillen Seerosenteichs. Tief unten schlummert ein uralter Schatz aus glänzendem Gold. Doch sei gewarnt: Ein schwerer Fluch liegt auf den Reichtümern des Wassers!“\n\n*Hüterin des Waldteichs am Ende von Weg 2*",
+      "text": "### 🧜‍♀️ Die Nixe vom Spiegelteich (Start)\n\n> „Sei gegrüßt, Wandernde im Nebelwald! Du stehst am Ufer des stillen Seerosenteichs. Tief unten schlummert ein uralter Schatz aus glänzendem Gold. Doch sei gewarnt: Ein schwerer Fluch liegt auf den Reichtümern des Wassers!“\n\n*Hüterin des Waldteichs am Ende von Weg 2*\n@npc: nixe\n@scene: path2_nixe\n@storyManaged: true\n@priority: 100\n@when: !flag.path2_solved",
       "color": "3"
     },
     {
-      "id": "nixie_curse",
+      "id": "nixie_opt_ask_curse",
       "x": -180,
-      "y": 280,
+      "y": 400,
       "width": 340,
-      "height": 150,
+      "height": 110,
       "type": "text",
-      "text": "### 🧜‍♀️ Die Nixe\n\n> „Der Schatz wurde einst in blindem Neid geraubt und im Teich versenkt. Seitdem haftet ihm ein Fluch an: Wer das Gold aus Eigennutz hebt, dem verwandelt sich jeder Gewinn in Unglück.“",
+      "text": "Erzähl mir vom Fluch, der auf dem Gold liegt.\n@tag: explore",
+      "color": "1"
+    },
+    {
+      "id": "nixie_opt_ask_temptation",
+      "x": 460,
+      "y": 400,
+      "width": 340,
+      "height": 110,
+      "type": "text",
+      "text": "Wie gehe ich weise mit dieser Versuchung um?\n@tag: explore",
+      "color": "1"
+    },
+    {
+      "id": "nixie_curse",
+      "x": -200,
+      "y": 580,
+      "width": 380,
+      "height": 240,
+      "type": "text",
+      "text": "### 🧜‍♀️ Die Nixe\n\n> „Der Schatz wurde einst in blindem Neid geraubt und im Teich versenkt. Seitdem haftet ihm ein Fluch an: Wer das Gold aus Eigennutz hebt, dem verwandelt sich jeder Gewinn in bitteres Unglück.“",
       "color": "5"
     },
     {
+      "id": "nixie_opt_curse_to_choice",
+      "x": -180,
+      "y": 890,
+      "width": 340,
+      "height": 100,
+      "type": "text",
+      "text": "Ich will meine Entscheidung am Ufer treffen.\n@tag: explore",
+      "color": "1"
+    },
+    {
       "id": "nixie_temptation",
-      "x": 240,
-      "y": 280,
-      "width": 360,
-      "height": 150,
+      "x": 160,
+      "y": 1060,
+      "width": 460,
+      "height": 230,
       "type": "text",
       "text": "### 🧜‍♀️ Die Nixe (Prüfung der Verlockung)\n\n> „Das Wasser prüft das Herz jedes Einzelnen. Das Gold funkelt zum Greifen nah vor dir im Teich. Wie entscheidest du dich angesichts des verlockenden Schatzes?“",
       "color": "6"
     },
     {
+      "id": "nixie_opt_renounce",
+      "x": -400,
+      "y": 1360,
+      "width": 360,
+      "height": 230,
+      "type": "text",
+      "text": "Ich widerstehe der Verlockung – kein Reichtum ist es wert, Unglück über das Land zu bringen.\n@ocean: N+2, C+1, A+1\n@do: flag.path2_solved=true, flag.path2_choice=renounce, complete:path2_nixe\n@tag: decision\n@summary: Am Spiegelteich hast du dem verfluchten Gold entschlossen entsagt.",
+      "color": "1"
+    },
+    {
+      "id": "nixie_opt_cleanse",
+      "x": 210,
+      "y": 1360,
+      "width": 360,
+      "height": 230,
+      "type": "text",
+      "text": "Ich lasse den Schatz unter deiner Wacht ruhen, damit das Wasser den Fluch für immer hütet.\n@ocean: O+1, A+2, N+1\n@do: flag.path2_solved=true, flag.path2_choice=cleanse, complete:path2_nixe\n@tag: decision\n@summary: Am Spiegelteich hast du das Gleichgewicht des Wassers und die Wacht der Nixe geehrt.",
+      "color": "1"
+    },
+    {
+      "id": "nixie_opt_take",
+      "x": 820,
+      "y": 1360,
+      "width": 360,
+      "height": 230,
+      "type": "text",
+      "text": "Die Verlockung ist zu groß – ich wage es trotzdem und greife nach dem Gold im Wasser.\n@ocean: E+2, O+1, N-2, A-1\n@do: flag.path2_solved=true, flag.path2_choice=take, complete:path2_nixe\n@tag: decision\n@summary: Am Spiegelteich hast du wagemutig nach dem verlockenden Gold gegriffen und die Kälte des Fluchs gespürt.",
+      "color": "1"
+    },
+    {
       "id": "nixie_resolution_renounce",
-      "x": -280,
-      "y": 530,
-      "width": 320,
-      "height": 140,
+      "x": -400,
+      "y": 1660,
+      "width": 360,
+      "height": 230,
       "type": "text",
       "text": "### 🧜‍♀️ Nixe (Entscheidung: Entsagung)\n\n> „Du hast ein klares Auge und ein freies Herz! Wer dem verlockenden Gold entsagt, über den hat der Fluch keine Macht.“\n\n*(Truhenbelohnung: Perle der Entsagung)*",
       "color": "4"
     },
     {
       "id": "nixie_resolution_cleanse",
-      "x": 120,
-      "y": 530,
-      "width": 320,
-      "height": 140,
+      "x": 210,
+      "y": 1660,
+      "width": 360,
+      "height": 230,
       "type": "text",
-      "text": "### 🧜‍♀️ Nixe (Entscheidung: Behütung)\n\n> „Weise gesprochen! Solange der Schatz auf dem Grund unter meiner Wacht verbleibt, schläft das drohende Unglück unter den Wellen.“\n\n*(Truhenbelohnung: Talisman des Schlaffluchs)*",
+      "text": "### 🧜‍♀️ Nixe (Entscheidung: Behütung)\n\n> „Weise gesprochen! Solange der Schatz auf dem Grund unter meiner Wacht verbleibt, schläft das drohende Unglück friedlich unter den Wellen.“\n\n*(Truhenbelohnung: Talisman des Schlaffluchs)*",
       "color": "4"
     },
     {
       "id": "nixie_resolution_take",
-      "x": 520,
-      "y": 530,
-      "width": 320,
-      "height": 140,
+      "x": 820,
+      "y": 1660,
+      "width": 360,
+      "height": 240,
       "type": "text",
       "text": "### 🧜‍♀️ Nixe (Entscheidung: Gier / Warnung)\n\n> „Halt ein! Kaum berühren deine Finger das Wasser, zieht ein dunkler Schatten über den Teich. Zieh deine Hand zurück, solange das Unglück noch schläft!“\n\n*(Truhenbelohnung: Mahnende Fluchmünze)*",
       "color": "1"
+    },
+    {
+      "id": "nixie_idle",
+      "x": 820,
+      "y": 0,
+      "width": 400,
+      "height": 260,
+      "type": "text",
+      "text": "### 🧜‍♀️ Die Nixe (Nach Abschluss)\n\n> „Das Wasser des Spiegelteichs vergisst kein Herz, das an sein Ufer trat. Möge mein Zeichen in der Truhe dich begleiten.“\n\n@npc: nixe\n@priority: 10\n@repeatable: true\n@when: flag.path2_solved",
+      "color": "2"
     }
   ],
   "edges": [
-    {
-      "id": "edge_nixie_1",
-      "fromNode": "nixie_root",
-      "fromSide": "bottom",
-      "toNode": "nixie_curse",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "1. Erzähl mir vom Fluch des Goldes"
-    },
-    {
-      "id": "edge_nixie_2",
-      "fromNode": "nixie_root",
-      "fromSide": "bottom",
-      "toNode": "nixie_temptation",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "2. Wie gehe ich weise damit um?"
-    },
-    {
-      "id": "edge_nixie_3",
-      "fromNode": "nixie_curse",
-      "fromSide": "bottom",
-      "toNode": "nixie_temptation",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Zur Entscheidung treten"
-    },
-    {
-      "id": "edge_nixie_4",
-      "fromNode": "nixie_temptation",
-      "fromSide": "bottom",
-      "toNode": "nixie_resolution_renounce",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Ich widerstehe der Verlockung"
-    },
-    {
-      "id": "edge_nixie_5",
-      "fromNode": "nixie_temptation",
-      "fromSide": "bottom",
-      "toNode": "nixie_resolution_cleanse",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Ich lasse den Schatz im Teich ruhen"
-    },
-    {
-      "id": "edge_nixie_6",
-      "fromNode": "nixie_temptation",
-      "fromSide": "bottom",
-      "toNode": "nixie_resolution_take",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "label": "Ich greife nach dem Gold"
-    }
+    { "id": "e_nixie_r1", "fromNode": "nixie_root", "fromSide": "bottom", "toNode": "nixie_opt_ask_curse", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_r2", "fromNode": "nixie_root", "fromSide": "bottom", "toNode": "nixie_opt_ask_temptation", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_o1", "fromNode": "nixie_opt_ask_curse", "fromSide": "bottom", "toNode": "nixie_curse", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_o2", "fromNode": "nixie_opt_ask_temptation", "fromSide": "bottom", "toNode": "nixie_temptation", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_c1", "fromNode": "nixie_curse", "fromSide": "bottom", "toNode": "nixie_opt_curse_to_choice", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_c2", "fromNode": "nixie_opt_curse_to_choice", "fromSide": "bottom", "toNode": "nixie_temptation", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_t1", "fromNode": "nixie_temptation", "fromSide": "bottom", "toNode": "nixie_opt_renounce", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_t2", "fromNode": "nixie_temptation", "fromSide": "bottom", "toNode": "nixie_opt_cleanse", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_t3", "fromNode": "nixie_temptation", "fromSide": "bottom", "toNode": "nixie_opt_take", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_res1", "fromNode": "nixie_opt_renounce", "fromSide": "bottom", "toNode": "nixie_resolution_renounce", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_res2", "fromNode": "nixie_opt_cleanse", "fromSide": "bottom", "toNode": "nixie_resolution_cleanse", "toSide": "top", "toEnd": "arrow" },
+    { "id": "e_nixie_res3", "fromNode": "nixie_opt_take", "fromSide": "bottom", "toNode": "nixie_resolution_take", "toSide": "top", "toEnd": "arrow" }
   ]
 }

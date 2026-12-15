@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PATH_6_HERBS_POS } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 export interface PathHerbsEntity {
@@ -53,10 +53,8 @@ export function createPathHerbs(options?: { lazy?: boolean }): PathHerbsEntity {
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/fantasy plant 3d model.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/fantasy plant 3d model.glb')
+      .then((gltf) => {
         // Platzhalter entfernen
         const idx = pickableMeshes.indexOf(fallbackPlant);
         if (idx !== -1) pickableMeshes.splice(idx, 1);
@@ -100,12 +98,10 @@ export function createPathHerbs(options?: { lazy?: boolean }): PathHerbsEntity {
 
           plantsGroup.add(plantClone);
         }
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Fantasy-Pflanze konnte nicht geladen werden, nutze Platzhalter:', err);
-      }
-    );
+      });
   };
 
   if (!options?.lazy) {

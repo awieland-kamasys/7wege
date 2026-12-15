@@ -41,6 +41,7 @@ export interface HudCallbacks {
   onSelectTerrainPreset?: (presetKey: TerrainPresetKey) => void;
   getQuestReport?: () => QuestReport;
   getInventoryData?: () => InventoryViewData;
+  onOpenCharacterAnalysis?: () => void;
 }
 
 /**
@@ -56,6 +57,7 @@ export class HudOverlay {
   private readonly bottomDockEl: HTMLElement;
   private readonly journalBtn: HTMLButtonElement;
   private readonly inventoryBtn: HTMLButtonElement;
+  private readonly analysisBtn: HTMLButtonElement;
   private readonly activePathBadgeEl: HTMLElement;
   private readonly activePathTitleEl: HTMLElement;
   private readonly returnToClearingBtn: HTMLButtonElement;
@@ -145,8 +147,20 @@ export class HudOverlay {
 
     this.activePathBadgeEl.append(this.activePathTitleEl, this.returnToClearingBtn);
 
-    // Alle drei Elemente ins Dock links unten einbinden
-    this.bottomDockEl.append(this.journalBtn, this.inventoryBtn, this.activePathBadgeEl);
+    // 3. Charakteranalyse / Zwischenbilanz (Taste C)
+    this.analysisBtn = document.createElement('button');
+    this.analysisBtn.type = 'button';
+    this.analysisBtn.className = 'hud-dock-btn analysis-dock-btn';
+    this.analysisBtn.textContent = '✨';
+    this.analysisBtn.title = 'Charakteranalyse & OCEAN-Profil (Taste C)';
+    this.analysisBtn.setAttribute('aria-label', 'Charakteranalyse öffnen');
+    this.analysisBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onOpenCharacterAnalysis?.();
+    });
+
+    // Alle Elemente ins Dock links unten einbinden
+    this.bottomDockEl.append(this.journalBtn, this.inventoryBtn, this.analysisBtn, this.activePathBadgeEl);
 
     // Modals für Tagebuch und Charakter-Item-Sammlung
     this.journalModalEl = document.createElement('div');
@@ -234,15 +248,14 @@ export class HudOverlay {
     this.toastEl.className = 'hud-toast is-hidden';
     this.toastEl.setAttribute('aria-live', 'assertive');
 
-    // Schwebendes, flaches Dialogsystem im unteren Bilddrittel ("Thumb Zone")
+    // Schwebendes Dialogsystem im unteren Bildbereich (weich auslaufender Verlauf + vertikale Trennlinie)
     this.dialogueModalEl = document.createElement('aside');
     this.dialogueModalEl.className = 'dialogue-panel is-hidden';
     this.dialogueModalEl.setAttribute('role', 'dialog');
     this.dialogueModalEl.setAttribute('aria-label', 'Gespräch mit NPC');
 
-    // 1. Schwebende Untertitel-Karte (flaches Design, 60–80 % Transparenz, starker Textschatten)
-    const speechCard = document.createElement('div');
-    speechCard.className = 'dialogue-speech-card';
+    const dialogueFrame = document.createElement('div');
+    dialogueFrame.className = 'dialogue-frame';
 
     const dialogueSpeakerBar = document.createElement('div');
     dialogueSpeakerBar.className = 'dialogue-speaker-bar';
@@ -281,15 +294,13 @@ export class HudOverlay {
     this.dialogueTextEl = document.createElement('p');
     this.dialogueTextEl.className = 'dialogue-text';
 
-    speechCard.append(dialogueSpeakerBar, this.dialogueTextEl);
-
-    // 2. Thumb Zone: Großzügige Touch-Karten / Chips (>= 48 dp)
     this.dialogueOptionsEl = document.createElement('div');
     this.dialogueOptionsEl.className = 'dialogue-options';
     this.dialogueOptionsEl.setAttribute('role', 'group');
     this.dialogueOptionsEl.setAttribute('aria-label', 'Antwortmöglichkeiten');
 
-    this.dialogueModalEl.append(speechCard, this.dialogueOptionsEl);
+    dialogueFrame.append(dialogueSpeakerBar, this.dialogueTextEl, this.dialogueOptionsEl);
+    this.dialogueModalEl.append(dialogueFrame);
 
     container.append(
       header,
@@ -351,7 +362,9 @@ export class HudOverlay {
   }
 
   public renderJournalContent(): void {
-    const questText = 'Erkunde die Gegend';
+    const rep = this.callbacks.getQuestReport?.();
+    const questText = rep ? rep.currentQuest.objective : 'Erkunde die Gegend';
+    const chapterText = rep ? rep.currentQuest.chapter : 'Tagebuch';
 
     this.journalModalEl.innerHTML = `
       <div class="journal-header">
@@ -362,6 +375,7 @@ export class HudOverlay {
         <button type="button" class="journal-close-btn" title="Schließen (Taste Esc oder J)">✕</button>
       </div>
       <div class="journal-body-single">
+        <div style="font-size: 0.76rem; color: var(--accent-gold); margin-bottom: 0.35rem; font-weight: 600;">${chapterText}</div>
         <ul class="journal-quest-single-list">
           <li class="journal-quest-single-item">${questText}</li>
         </ul>
@@ -634,31 +648,23 @@ export class HudOverlay {
     }
     this.lastDialogueNodeId = node.id;
 
-    this.dialogueSpeakerEl.textContent = node.speaker;
+    this.dialogueSpeakerEl.textContent = `-${node.speaker}-`;
     this.dialogueRoleEl.textContent = node.speakerRole;
-    this.dialogueTextEl.textContent = `„${node.text}“`;
+    this.dialogueTextEl.textContent = node.text;
 
     this.dialogueOptionsEl.innerHTML = '';
-    if (node.options.length <= 2) {
-      this.dialogueOptionsEl.classList.add('is-two-options');
-    } else {
-      this.dialogueOptionsEl.classList.remove('is-two-options');
-    }
 
     node.options.forEach((opt, idx) => {
       const chipBtn = document.createElement('button');
       chipBtn.type = 'button';
-      chipBtn.className = 'dialogue-chip-btn';
-
-      const badge = document.createElement('span');
-      badge.className = 'chip-badge';
-      badge.textContent = String(idx + 1);
+      chipBtn.className =
+        opt.tag === 'decision' ? 'dialogue-chip-btn is-decision' : 'dialogue-chip-btn';
 
       const label = document.createElement('span');
       label.className = 'chip-label';
       label.textContent = opt.playerText;
 
-      chipBtn.append(badge, label);
+      chipBtn.append(label);
       chipBtn.addEventListener('click', () => this.callbacks.onSelectDialogueOption(idx));
       this.dialogueOptionsEl.appendChild(chipBtn);
     });

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MUSHROOM_CREATURES_DATA, MushroomCreatureData } from '../data/paths';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { getTerrainHeight } from '../utils/terrainHeight';
 import { disposeObject3D } from '../utils/threeUtils';
+import { alignContactShadowToTerrain, createContactShadow } from '../utils/contactShadow';
 
 export interface MushroomCreaturesEntity {
   group: THREE.Group;
@@ -63,6 +64,17 @@ export function createMushroomCreatures(
     const terrainY = getTerrainHeight(data.pos.x, data.pos.z);
     mGroup.position.set(data.pos.x, terrainY, data.pos.z);
     mGroup.rotation.y = data.rotationY;
+
+    // Minimaler, dezenter Kernschatten eng unter dem Pilzwesen
+    const mShadow = createContactShadow({
+      shape: 'round',
+      width: 0.42,
+      depth: 0.42,
+      opacity: 0.38,
+      yOffset: 0.009,
+    });
+    alignContactShadowToTerrain(mShadow, data.pos.x, data.pos.z, data.rotationY, 0.009);
+    mGroup.add(mShadow);
 
     // 1. Schwebender Sporenkristall-Indikator über der Kappe
     const indicatorMat = new THREE.MeshStandardMaterial({
@@ -161,11 +173,9 @@ export function createMushroomCreatures(
     });
   }
 
-  // Einmaliges Laden des GLTF-Modells und Klonen für alle 7 Wege
-  const loader = new GLTFLoader();
-  loader.load(
-    '/assets/models/mushroom+creature+3d+model.glb',
-    (gltf) => {
+  // Einmaliges Laden des GLTF-Modells über den zentralen Cache und Klonen für alle 7 Wege
+  loadCachedGltf('/assets/models/mushroom+creature+3d+model.glb')
+    .then((gltf) => {
       const baseScene = gltf.scene;
       const animations = gltf.animations || [];
 
@@ -244,15 +254,13 @@ export function createMushroomCreatures(
         disposeObject3D(inst.fallback);
         inst.modelGroup.add(clonedScene);
       });
-    },
-    undefined,
-    (err) => {
+    })
+    .catch((err) => {
       console.warn(
         'mushroom+creature+3d+model.glb konnte nicht geladen werden, nutze Fallbacks:',
         err
       );
-    }
-  );
+    });
 
   const triggerJump = (pathId: number) => {
     const inst = instances.find((i) => i.data.pathId === pathId);

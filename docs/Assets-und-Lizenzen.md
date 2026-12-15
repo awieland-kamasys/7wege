@@ -48,6 +48,7 @@ Alle externen Modelle, Texturen, Bilder, Schriften und Audio-Dateien hier dokume
 | Fantasy-Turm 3D-Modell (`fantasy tower 3d model.glb`, 3,98 MB [optimiert/dedupliziert/bereinigt], Wehrturm aus Stein mit gerader, voll begehbarer Steintreppe und Zinnen-Aussichtsplattform am Ausgang des Heckenlabyrinths) | Eigene Erstellung / Tripo 3D-Generierung | Projektintern / Eigene Nutzung | Nein | `public/assets/models/fantasy tower 3d model.glb` | aktiv |
 | Mechanischer Kürbis 3D-Modell (`mechanical pumpkin 3d model.glb`, 3,54 MB [optimiert/bereinigt], Steampunk-Kürbisfürst mit leuchtendem Gesicht auf dem Stuhl unter dem Dach im Fantasy-Turm am Ende des Labyrinths) | Eigene Erstellung / Tripo 3D-Generierung | Projektintern / Eigene Nutzung | Nein | `public/assets/models/mechanical pumpkin 3d model.glb` | aktiv |
 | Steampunk-Roboter 3D-Charakter (`ceramic+steampunk+robot+3d+model.glb`, 6,10 MB [optimiert: 7 ungenutzte Skelettanimationen/1544 Accessors entfernt, Geometrien dedupliziert, von 7,75 MB auf 6,10 MB], kolossaler Keramik-Roboter als reglose, erhabene Monumentalstatue in verdoppelter Größe [18,8 m Gesamthöhe] auf monumentalem 4,4 m weißem Marmor-Podest außerhalb der Hecke weit hinter dem Turm [x: -106, z: -16], im Waldnebel majestätisch aufragend) | Eigene Erstellung / Tripo 3D-Generierung | Projektintern / Eigene Nutzung | Nein | `public/assets/models/ceramic+steampunk+robot+3d+model.glb` | aktiv |
+| Spielercharakter / Entdecker (`explorer-character.glb`, optimiert aus `3D/explorer character 3d model.glb` von 4,98 MB auf 2,60 MB [-47,8 %]: 12 ungenutzte Skelettanimationen/2114 Accessors entfernt, Keyframes resampled, Textur 1024×1024 WebP Q85; 7 aktive Animationen: `idle`, `walk`, `run`, `look_around`, `scratch`, `agree`, `clap`; High-Res-Original mit allen 19 Clips in `backup_assets/models_original_highres/explorer-character.glb`) | Eigene Erstellung / Tripo 3D-Generierung (11.12.2026) | Projektintern / Eigene Nutzung | Nein | `public/assets/models/explorer-character.glb` | aktiv (Spielfigur) |
 
 
 ## Regeln
@@ -58,11 +59,12 @@ Alle externen Modelle, Texturen, Bilder, Schriften und Audio-Dateien hier dokume
 
 ## High-Res-Originale & Asset-Optimierung (WebP & 1024x1024)
 
-- **Optimierungs-Pipeline:** Alle aktiven 3D-Modelle in `public/assets/models/` werden mit `@gltf-transform` automatisiert optimiert:
-  - Texturen auf maximal `1024x1024` herunterskaliert (Lanczos3-Filter).
-  - Texturkompression nach **WebP** (`--quality 85`).
+- **Optimierungs-Pipeline:** Alle aktiven 3D-Modelle in `public/assets/models/` werden mit `@gltf-transform` + `sharp` + `meshoptimizer` automatisiert optimiert (`scripts/optimize-models.js`):
+  - Texturen auf maximal `1024x1024` herunterskaliert (Lanczos3-Filter) und nach **WebP** (`--quality 85`) komprimiert.
+  - Ungenutzte Skelettanimationen und deren verwaiste Accessors werden über eine Whitelist aus Charaktermodellen entfernt; verbleibende Keyframes werden resampled.
+  - Statische High-Poly-Szenerie-Modelle (~38k Dreiecke) werden sanft via `MeshoptSimplifier` (`error: 0.002`) ohne sichtbaren Qualitätsverlust reduziert.
   - Pruning ungenutzter GLTF-Properties und Deduplizierung identischer Puffer/Meshes.
-  - Das Gesamtgewicht der 3D-Modelle sinkt dadurch drastisch (um über 70 %).
+  - Gesamtgewicht aller 29 aktiven GLB-Modelle: **24,01 MB** bei **442.417 Dreiecken** (gegenüber über 110 MB Rohmaterial).
 - **High-Res-Original-Sicherung:**
   - Sämtliche unkomprimierten Originaldateien (mit Original-Texturen bis zu 2048x2048 / unkomprimiert) sind 1:1 und unverändert in `backup_assets/models_original_highres/` gesichert.
 - **Punktuelle Wiederherstellung einzelner High-Res-Modelle:**

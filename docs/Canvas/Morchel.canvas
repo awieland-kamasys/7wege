@@ -1,0 +1,20 @@
+{
+	"nodes":[
+		{"id":"mushroom_1_root","x":160,"y":0,"width":460,"height":300,"type":"text","text":"### 🍄 Pilzling Morchel (Weg 1 – Vor der Mine)\n\n> „Pst! Nicht so laut auftreten! Hörst du das? Da oben am alten Silberstollen pocht es schon seit drei Nächten im Felsen – und vorgestern ist jemand mit schweren Stiefeln heimlich im Schnee vorbeigeschlichen!“\n\n*Hüter der Felssporen in der Bergkurve auf Weg 1*\n@npc: morchel\n@scene: path1_morchel_rumor\n@storyManaged: true\n@priority: 100\n@when: !flag.morchel_warned","color":"3"},
+		{"id":"m1_opt_steps","x":-340,"y":370,"width":320,"height":110,"type":"text","text":"Wer würde nachts heimlich hinauf zum Stollen schleichen?\n@ocean: O+1\n@tag: explore","color":"1"},
+		{"id":"m1_opt_knocking","x":230,"y":370,"width":320,"height":110,"type":"text","text":"Was hat es mit diesem Pochen im Berg auf sich?\n@ocean: N+1\n@tag: explore","color":"1"},
+		{"id":"m1_opt_village","x":800,"y":370,"width":320,"height":110,"type":"text","text":"Geht es den Bergleuten unten im Tal so schlecht?\n@ocean: A+1\n@tag: explore","color":"1"},
+		{"id":"mushroom_1_steps","x":-360,"y":550,"width":360,"height":260,"type":"text","text":"### 🍄 Pilzling Morchel\n\n> „Einer aus dem Dorf, ganz sicher! Unten ist die obere Zeche taub geschlagen – wenn kein frisches Silber kommt, hungern die Familien. Aber im tiefen Nordstollen gilt seit dem großen Einsturz vor dreißig Jahren der alte Schwur: Kein Eisen, kein Licht, kein Schritt!“\n@do: flag.morchel_warned=true, complete:path1_morchel_rumor","color":"5"},
+		{"id":"mushroom_1_knocking","x":210,"y":550,"width":360,"height":260,"type":"text","text":"### 🍄 Pilzling Morchel\n\n> „Das ist kein gewöhnliches Knacken im Gestein! Seit dem alten Einsturz wacht das Graumännchen oben am Mundloch. Es hat damals die Überlebenden aus dem Schutt gezogen – im Tausch gegen den Schwur, den Stollen für immer zu meiden. Jetzt ist selbst das Graumännchen unruhig.“\n@do: flag.morchel_warned=true, complete:path1_morchel_rumor","color":"5"},
+		{"id":"mushroom_1_village","x":780,"y":550,"width":360,"height":260,"type":"text","text":"### 🍄 Pilzling Morchel\n\n> „Die Zeche steht vor dem Aus! Alle wissen, dass im gesperrten Nordstollen eine reiche Silberader liegt – aber der alte Eid verbietet jedes Eindringen. Oben am Stolleneingang wartet das Graumännchen. Pass auf, was du dort sagst!“\n@do: flag.morchel_warned=true, complete:path1_morchel_rumor","color":"5"},
+		{"id":"mushroom_1_idle","x":820,"y":0,"width":400,"height":250,"type":"text","text":"### 🍄 Pilzling Morchel (Nach dem Hinweis)\n\n> „Geh vorsichtig hinauf zum Mundloch! Das Graumännchen riecht sofort, wenn jemand etwas verbirgt.“\n\n@npc: morchel\n@priority: 10\n@repeatable: true\n@when: flag.morchel_warned","color":"2"}
+	],
+	"edges":[
+		{"id":"e_m1_r1","fromNode":"mushroom_1_root","fromSide":"bottom","toNode":"m1_opt_steps","toSide":"top","toEnd":"arrow"},
+		{"id":"e_m1_r2","fromNode":"mushroom_1_root","fromSide":"bottom","toNode":"m1_opt_knocking","toSide":"top","toEnd":"arrow"},
+		{"id":"e_m1_r3","fromNode":"mushroom_1_root","fromSide":"bottom","toNode":"m1_opt_village","toSide":"top","toEnd":"arrow"},
+		{"id":"e_m1_o1","fromNode":"m1_opt_steps","fromSide":"bottom","toNode":"mushroom_1_steps","toSide":"top","toEnd":"arrow"},
+		{"id":"e_m1_o2","fromNode":"m1_opt_knocking","fromSide":"bottom","toNode":"mushroom_1_knocking","toSide":"top","toEnd":"arrow"},
+		{"id":"e_m1_o3","fromNode":"m1_opt_village","fromSide":"bottom","toNode":"mushroom_1_village","toSide":"top","toEnd":"arrow"}
+	]
+}

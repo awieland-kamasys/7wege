@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadCachedGltf } from '../utils/gltfCache';
 import { disposeObject3D } from '../utils/threeUtils';
 
 function toNonIndexed(geo: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -295,10 +295,8 @@ export function createMountainCave(
     if (isLoadedOrLoading) return;
     isLoadedOrLoading = true;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      '/assets/models/snowy mine tunnel 3d model_ohne.glb',
-      (gltf) => {
+    loadCachedGltf('/assets/models/snowy mine tunnel 3d model_ohne.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Skalierung: Faktor 8.5 erzeugt ein stattliches, monumentales Stollenportal
@@ -337,12 +335,10 @@ export function createMountainCave(
         tunnelGroup.remove(fallback);
         disposeObject3D(fallback);
         tunnelGroup.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.warn('Minenmodell snowy mine tunnel 3d model_ohne.glb konnte nicht geladen werden:', err);
-      }
-    );
+      });
   };
 
   group.loadModel = startLoad;
