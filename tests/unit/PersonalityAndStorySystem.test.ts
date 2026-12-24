@@ -196,13 +196,16 @@ describe('Obsidian-Canvas-Integration & DialogueSystem v2', () => {
     expect(storyState.hasFlag('gate_discovered', true)).toBe(true);
     dialogue.closeDialogue();
 
-    // Rückkehr zu Arvid -> kryptische Frage schaltet die 1. echte Mission frei!
+    // Rückkehr zu Arvid -> kryptische Frage schaltet die 1. echte Mission frei und führt in den Datums-Nachsatz!
     expect(dialogue.resolveEntryNode('arvid')).toBe('arvid_after_gate');
     dialogue.startNpcDialogue('arvid');
-    const missionStep = dialogue.selectOption(1); // "Ein falscher Glanz." -> Weg 2 (Nixenteich)
+    const missionStep = dialogue.selectOption(1); // "Das mit dem Glück klingt besonders übel." -> Weg 2 (Nixenteich)
     expect(missionStep.node?.id).toBe('arvid_mission_path2');
     expect(storyState.getFlag('first_mission')).toBe('path2');
     expect(missionStep.worldEvents.some((e) => e.event === 'unlock_first_mission_2')).toBe(true);
+    expect(dialogue.selectOption(0).node?.id).toBe('arvid_send_odd');
+    expect(dialogue.selectOption(0).node?.id).toBe('arvid_send_riddle');
+    expect(dialogue.selectOption(0).node?.id).toBe('arvid_send_end');
     dialogue.closeDialogue();
 
     // Danach ohne neues Event -> Standard-Idle
@@ -213,7 +216,7 @@ describe('Obsidian-Canvas-Integration & DialogueSystem v2', () => {
     expect(dialogue.resolveEntryNode('arvid')).toBe('arvid_after_chest');
   });
 
-  it('wertet die 3-stufige Story beim Graumännchen aus und füttert OCEAN erst sauber über alle Momente', () => {
+  it('wertet die 5-stufige Story beim Graumännchen aus inkl. Wiedereinstieg, Veit-Abschied und Wiedersehen', () => {
     const storyState = new StoryState();
     const personality = new PersonalitySystem();
     const dialogue = new DialogueSystem({
@@ -226,34 +229,59 @@ describe('Obsidian-Canvas-Integration & DialogueSystem v2', () => {
     expect(dialogue.resolveEntryNode('graumaennchen')).toBe('grey_root');
     dialogue.startNpcDialogue('graumaennchen');
 
-    // Moment 1: Neugierige Frage zum Pochen (O+2, N-1) -> schließt Quest NICHT ab
-    dialogue.selectOption(0);
-    expect(dialogue.getCurrentNode()?.id).toBe('grey_strap_discovery');
+    // Moment 1: Nach dem Pochen fragen (O+2, C-1, A-1) -> weiter über Vorgeschichte zum Riemen
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_m1_a_re');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_story');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_strap_discovery');
     expect(storyState.hasFlag('path1_solved')).toBe(false);
     expect(storyState.isSceneCompleted('path1_graumaennchen')).toBe(false);
 
-    // Moment 2: Lederriemen einstecken (O+2, C-1, E-1) -> weiter zur Zuspitzung
-    dialogue.selectOption(0);
-    expect(dialogue.getCurrentNode()?.id).toBe('grey_climax');
-    expect(storyState.getFlag('mine_strap')).toBe('pocketed');
-    expect(storyState.isSceneCompleted('path1_graumaennchen')).toBe(false);
+    // Moment 2: Riemen aufheben & zeigen (C+1, E+1, A-1, N-1) -> Zweig "Riemen gezeigt"
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_m2_a_re');
+    expect(storyState.getFlag('mine_strap')).toBe('revealed');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_knock_shown');
 
-    // Moment 3: Gemeinsam mit Licht einsteigen (E+2, O+1, N-2) -> löst Quest
-    const res = dialogue.selectOption(0);
-    expect(res.node?.id).toBe('grey_res_enter');
+    // Moment 3: Das Pochen (O+2, E-1, N-1) -> über Warnung zu Moment 4 (Rettung)
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_m3_shown_a_re');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_days_shown');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_wood_shown');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_danger_shown');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_beam_shown');
+
+    // Moment 4: Selbst hineingehen (O+1, E+1, A+1, C-1, N-2) -> Mann lebt, aber Moment 5 steht noch aus
+    const res4 = dialogue.selectOption(0);
+    expect(res4.node?.id).toBe('grey_res_shown_a');
+    expect(storyState.getFlag('path1_choice')).toBe('honest');
+    expect(storyState.getFlag('path1_outcome')).toBe('shown_a');
+    expect(storyState.getFlag('path1_rescue')).toBe('alive');
+    expect(storyState.hasFlag('path1_solved')).toBe(false);
+    expect(dialogue.resolveEntryNode('graumaennchen')).toBe('grey_after_alive');
+
+    // Moment 5: Eingang erst abstützen (C+1, E+1, A+1) -> schließt Quest ab
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_after_alive');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_close_alive');
+    const res5 = dialogue.selectOption(2);
+    expect(res5.node?.id).toBe('grey_res5_alive_c');
     expect(storyState.hasFlag('path1_solved', true)).toBe(true);
-    expect(storyState.getFlag('path1_choice')).toBe('crystal');
+    expect(storyState.getFlag('path1_entrance')).toBe('supported');
     expect(storyState.isSceneCompleted('path1_graumaennchen')).toBe(true);
 
-    // Alle 3 Entscheidungs-Highlights und OCEAN-Impulse wurden gesammelt
+    // Abschied inkl. dem Namen "Veit"
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_bye_alive_c_re');
+    expect(dialogue.selectOption(0).node?.id).toBe('grey_end_alive');
+
+    // Alle 5 Entscheidungs-Highlights und OCEAN-Impulse wurden gesammelt
     const report = personality.evaluate(storyState);
-    expect(report.oceanRaw).toEqual({ O: 5, C: -1, E: 1, A: 0, N: -3 });
-    expect(report.decisionHighlights).toHaveLength(3);
+    expect(report.oceanRaw).toEqual({ O: 5, C: 0, E: 2, A: 0, N: -4 });
+    expect(report.decisionHighlights).toHaveLength(5);
     expect(report.hellMarkCount).toBe(0);
 
-    // Erneutes Ansprechen wechselt nun sauber in grey_idle
+    // Erstes Wiedersehen reagiert auf den abgestützten Eingang, danach dauerhaft auf Ausgang shown_a
     dialogue.closeDialogue();
-    expect(dialogue.resolveEntryNode('graumaennchen')).toBe('grey_idle');
+    expect(dialogue.resolveEntryNode('graumaennchen')).toBe('grey_back_supported');
+    dialogue.startNpcDialogue('graumaennchen');
+    dialogue.closeDialogue();
+    expect(dialogue.resolveEntryNode('graumaennchen')).toBe('grey_idle_shown_a');
   });
 
   it('wendet die Zweite-Chance-Regel für No-Go-Entscheidungen an (1. Warnung, 2. Höllen-Ende)', () => {
@@ -266,13 +294,22 @@ describe('Obsidian-Canvas-Integration & DialogueSystem v2', () => {
       personality,
     });
 
-    // Weg 1 bis zur Zuspitzung durchspielen und dort das No-Go (Option 3: Stollen zuschütten) wählen
+    // Weg 1 über den "Riemen verschwiegen"-Zweig durchspielen und in Moment 4 das No-Go (Option 2) wählen
     dialogue.startNpcDialogue('graumaennchen');
-    dialogue.selectOption(0); // Moment 1
-    dialogue.selectOption(0); // Moment 2
-    const nogoStep1 = dialogue.selectOption(3); // Moment 3 -> No-Go!
+    dialogue.selectOption(0); // Moment 1 -> grey_m1_a_re
+    dialogue.selectOption(0); // -> grey_story
+    dialogue.selectOption(0); // -> grey_strap_discovery
+    dialogue.selectOption(1); // Moment 2: Fuß auf den Riemen -> grey_m2_b_re
+    dialogue.selectOption(0); // -> grey_knock_silent
+    dialogue.selectOption(0); // Moment 3 -> grey_m3_silent_a_re
+    dialogue.selectOption(0); // -> grey_days_silent
+    dialogue.selectOption(0); // -> grey_wood_silent
+    dialogue.selectOption(0); // -> grey_danger_silent
+    dialogue.selectOption(0); // -> grey_beam_silent
+    const nogoStep1 = dialogue.selectOption(2); // Moment 4 (verschwiegen) -> No-Go!
 
     expect(nogoStep1.node?.id).toBe('grey_res_nogo');
+    expect(storyState.getFlag('path1_rescue')).toBe('dead');
     expect(storyState.getHellMarkCount()).toBe(1);
     expect(nogoStep1.worldEvents.some((e) => e.event === 'hell_mark_warning')).toBe(true);
     expect(nogoStep1.worldEvents.some((e) => e.event === 'trigger_hell_ending')).toBe(false);

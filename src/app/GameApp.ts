@@ -660,8 +660,8 @@ export class GameApp {
         story.recordDecision({
           id: 'cp_demo_1',
           sceneId: 'path1_graumaennchen',
-          nodeId: 'grey_climax',
-          optionId: 'grey_m3_opt_solo_search',
+          nodeId: 'grey_beam_shown',
+          optionId: 'opt_grey_beam_shown_1',
           npcId: 'graumaennchen',
           oceanDelta: { O: 2, C: 2, A: 2 },
           summaryText: 'Am Silberstollen hast du Neugier und Verantwortung verbunden.',

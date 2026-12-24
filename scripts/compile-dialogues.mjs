@@ -55,6 +55,7 @@ function parseCard(rawText, fallbackNpcId) {
 
   // Überschrift (`### ...`), Blockquote (`> „...“`) und kursive Notizen (`*(...)*`) trennen
   let headingSpeaker = null;
+  const rawQuoteLines = [];
   const quoteLines = [];
   const plainLines = [];
 
@@ -76,8 +77,12 @@ function parseCard(rawText, fallbackNpcId) {
       continue;
     }
     if (trimmed.startsWith('>')) {
-      const q = trimmed.replace(/^>\s*/, '').replace(/^[„"»]+|[“"«]+$/g, '').trim();
-      if (q) quoteLines.push(q);
+      const rawQ = trimmed.replace(/^>\s*/, '').trim();
+      if (rawQ) {
+        rawQuoteLines.push(rawQ);
+        const q = rawQ.replace(/^[„"»]+|[“"«]+$/g, '').trim();
+        if (q) quoteLines.push(q);
+      }
       continue;
     }
     plainLines.push(trimmed.replace(/^[„"»]+|[“"«]+$/g, '').trim());
@@ -85,9 +90,15 @@ function parseCard(rawText, fallbackNpcId) {
 
   const isRandom = directives.random?.[0] === 'true';
   const textVariants = isRandom && quoteLines.length > 1 ? [...quoteLines] : undefined;
+  // Enthält eine mehrzeilige Karte sowohl gesprochene Rede als auch eingeklammerte Regiezeilen `(…)`,
+  // bleiben Anführungszeichen und Absatzumbrüche sauber erhalten.
+  const hasMixedStageBlock =
+    !isRandom && rawQuoteLines.length > 1 && rawQuoteLines.some((line) => /^\(.*\)$/.test(line));
   const text = textVariants
     ? textVariants[0]
-    : (quoteLines.length > 0 ? quoteLines.join(' ') : plainLines.join(' ')).trim();
+    : hasMixedStageBlock
+      ? rawQuoteLines.join('\n\n')
+      : (quoteLines.length > 0 ? quoteLines.join(' ') : plainLines.join(' ')).trim();
   const isNpcCard =
     directives.type?.[0]?.toLowerCase() === 'npc' ||
     (directives.type?.[0]?.toLowerCase() !== 'option' &&

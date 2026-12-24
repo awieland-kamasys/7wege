@@ -5,6 +5,52 @@ import type { DialogueNode } from '../npcDialogues';
 import type { NpcEntryRule } from '../storyTypes';
 
 export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
+  "arvid_send_odd": {
+    "id": "arvid_send_odd",
+    "speaker": "Waldhüter Arvid",
+    "speakerRole": "Hüter der Schutzhütte & Wächter der Sieben Wege",
+    "text": "Ach ja. Wenn dich unterwegs einer nach dem Datum fragt, sag lieber nichts.",
+    "options": [
+      {
+        "id": "opt_arvid_send_odd_1",
+        "playerText": "Was ist denn das für ein Quatsch?",
+        "nextNodeId": "arvid_send_riddle"
+      }
+    ],
+    "npcId": "arvid"
+  },
+  "arvid_send_riddle": {
+    "id": "arvid_send_riddle",
+    "speaker": "Waldhüter Arvid",
+    "speakerRole": "Hüter der Schutzhütte & Wächter der Sieben Wege",
+    "text": "Habe ich damals auch gesagt. Auf deiner Karte steht, wie weit es ist. Wie lange es her ist, steht da nicht.",
+    "options": [
+      {
+        "id": "opt_arvid_send_riddle_1",
+        "playerText": "Weiter",
+        "nextNodeId": "arvid_send_end"
+      }
+    ],
+    "npcId": "arvid"
+  },
+  "arvid_send_end": {
+    "id": "arvid_send_end",
+    "speaker": "Waldhüter Arvid",
+    "speakerRole": "Hüter der Schutzhütte & Wächter der Sieben Wege",
+    "text": "Da draußen ist manches noch nicht vorbei. Hör den Leuten einfach zu.",
+    "options": [
+      {
+        "id": "opt_arvid_send_end_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "arvid"
+  },
   "root": {
     "id": "root",
     "speaker": "Waldhüter Arvid",
@@ -384,16 +430,12 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "id": "arvid_mission_path1",
     "speaker": "Waldhüter Arvid",
     "speakerRole": "Hüter der Schutzhütte & Wächter der Sieben Wege",
-    "text": "Dann geh nach Norden. Der grüne Stein am Weganfang reagiert jetzt auf dich. In der Bergkurve hockt ein Pilz, der zu viel redet – aber hör ihm trotzdem zu.",
+    "text": "Dann geh nach Norden. Da oben pocht es seit zwei Nächten. Der grüne Stein am Weganfang reagiert jetzt auf dich. In der Bergkurve hockt ein Pilz, der zu viel redet – aber hör ihm trotzdem zu.",
     "options": [
       {
-        "id": "opt_arvid_mission_path1_close",
-        "playerText": "Gespräch beenden",
-        "nextNodeId": null,
-        "action": {
-          "type": "close"
-        },
-        "tag": "close"
+        "id": "opt_arvid_mission_path1_1",
+        "playerText": "Weiter",
+        "nextNodeId": "arvid_send_odd"
       }
     ],
     "npcId": "arvid"
@@ -405,13 +447,9 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "text": "Nordosten. Der türkise Stein am Pfadanfang lässt dich durch. Wenn der Nebel sich lichtet und etwas im Wasser funkelt – steck die Hände lieber in die Taschen.",
     "options": [
       {
-        "id": "opt_arvid_mission_path2_close",
-        "playerText": "Gespräch beenden",
-        "nextNodeId": null,
-        "action": {
-          "type": "close"
-        },
-        "tag": "close"
+        "id": "opt_arvid_mission_path2_1",
+        "playerText": "Weiter",
+        "nextNodeId": "arvid_send_odd"
       }
     ],
     "npcId": "arvid"
@@ -423,13 +461,9 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "text": "Südosten. Der bernsteinfarbene Stein gibt dir den Pfad frei. Folge dem Geruch nach Rauch und frischem Harz. Viel Glück – du wirst es brauchen.",
     "options": [
       {
-        "id": "opt_arvid_mission_path4_close",
-        "playerText": "Gespräch beenden",
-        "nextNodeId": null,
-        "action": {
-          "type": "close"
-        },
-        "tag": "close"
+        "id": "opt_arvid_mission_path4_1",
+        "playerText": "Weiter",
+        "nextNodeId": "arvid_send_odd"
       }
     ],
     "npcId": "arvid"
@@ -738,75 +772,143 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "id": "grey_root",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Du riechst nach dem Tal. Schickt dich der Steiger hier herauf – oder treibt dich bloß die Not an diese Schwelle?",
+    "text": "Bleib da stehen. Was willst du?",
     "options": [
       {
         "id": "opt_grey_root_1",
-        "playerText": "Mich schickt niemand. Ich habe das Pochen im Felsen gehört – was rührt sich da unten?",
-        "nextNodeId": "grey_strap_discovery",
+        "playerText": "Unten sagen sie, es pocht. Ich wollte wissen, ob das stimmt.",
+        "nextNodeId": "grey_m1_a_re",
         "ocean": {
           "O": 2,
-          "N": -1
+          "C": -1,
+          "A": -1
         },
-        "summary": "Am Silberstollen hat dich zuerst das rätselhafte Pochen im Berg angezogen."
+        "summary": "Am Silberstollen hast du nach dem Pochen gefragt."
       },
       {
         "id": "opt_grey_root_2",
-        "playerText": "Die Familien unten im Tal sind am Ende ihrer Kräfte. Ich will verstehen, warum hier Silber liegt und niemand hinein darf.",
-        "nextNodeId": "grey_strap_discovery",
+        "playerText": "Kommt drauf an. Wem gehört der Stollen denn?",
+        "nextNodeId": "grey_m1_b_re",
         "ocean": {
-          "A": 2,
-          "E": 1
+          "C": 2,
+          "O": -1,
+          "A": -1
         },
-        "summary": "Am Silberstollen hast du das Graumännchen direkt auf die Not der Familien im Tal angesprochen."
+        "summary": "Am Silberstollen hast du zuerst gefragt, wem er gehört."
       },
       {
         "id": "opt_grey_root_3",
-        "playerText": "Ich bleibe vor der Schwelle stehen. Sag mir erst, ob es überhaupt ratsam ist, hier länger zu verweilen.",
-        "nextNodeId": "grey_strap_discovery",
+        "playerText": "Nichts. Ich bin falsch abgebogen.",
+        "nextNodeId": "grey_m1_c_re",
         "ocean": {
           "N": 2,
-          "C": 1
+          "E": -2,
+          "C": -1
         },
-        "summary": "Am Silberstollen hast du zuerst die Grenze geachtet und das Risiko am Stolleneingang abgewogen."
+        "summary": "Am Silberstollen wolltest du nicht sagen, warum du gekommen bist."
+      },
+      {
+        "id": "opt_grey_root_4",
+        "playerText": "Du siehst aus, als hätte dich lange keiner was gefragt.",
+        "nextNodeId": "grey_m1_d_re",
+        "ocean": {
+          "E": 2,
+          "A": 2,
+          "N": -2,
+          "O": -1
+        },
+        "summary": "Am Silberstollen hast du zuerst das Graumännchen angesehen und dann den Berg."
       }
     ],
     "npcId": "graumaennchen",
     "sceneId": "path1_graumaennchen",
     "storyManaged": true
   },
+  "grey_m1_a_re": {
+    "id": "grey_m1_a_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Stimmt. Seit vorgestern Nacht. Du bist der Erste, der nachsehen kommt.",
+    "options": [
+      {
+        "id": "opt_grey_m1_a_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_story"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m1_b_re": {
+    "id": "grey_m1_b_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Auf dem Papier dem Steiger. Dem Berg, sagen sie unten. Mich hat keiner gefragt.",
+    "options": [
+      {
+        "id": "opt_grey_m1_b_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_story"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m1_c_re": {
+    "id": "grey_m1_c_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Hier biegt keiner falsch ab. Es geht nur bergauf.",
+    "options": [
+      {
+        "id": "opt_grey_m1_c_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_story"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m1_d_re": {
+    "id": "grey_m1_d_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Dreißig Jahre nicht. Ich habe mitgezählt.",
+    "options": [
+      {
+        "id": "opt_grey_m1_d_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_story"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_story": {
+    "id": "grey_story",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Da rein geht keiner mehr. Vor dreißig Jahren haben zwei hier nach Silber gegraben. Zu hastig. Die Decke kam runter.",
+    "options": [
+      {
+        "id": "opt_grey_story_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_strap_discovery"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
   "grey_strap_discovery": {
     "id": "grey_strap_discovery",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Vor dreißig Jahren zog ich drei Überlebende aus dem eingestürzten First. Ihr Schwur war eindeutig: Kein Schritt, kein Eisen, kein Licht mehr im Nordstollen. Wenn jemand den Eid bricht, weckt er mehr als nur taubes Gestein.",
+    "text": "„Einer kam raus. Im Dorf hat er gesagt, der andere ist tot und der Berg verflucht. Seitdem ist der Stollen verboten.“\n\n(Neben dir liegt ein Stiefelriemen im Schnee. Er ist abgerissen und noch ganz neu.)",
     "options": [
       {
         "id": "opt_grey_strap_discovery_1",
-        "playerText": "Den Riemen still aufheben und einstecken, um später selbst herauszufinden, wer hier war.",
-        "nextNodeId": "grey_climax",
+        "playerText": "(Den Riemen aufheben.) Der ist keine dreißig Jahre alt.",
+        "nextNodeId": "grey_m2_a_re",
         "ocean": {
-          "O": 2,
-          "C": -1,
-          "E": -1
-        },
-        "effects": [
-          {
-            "type": "setFlag",
-            "key": "mine_strap",
-            "value": "pocketed"
-          }
-        ],
-        "summary": "Du hast den abgerissenen Lederriemen am Stollen heimlich eingesteckt, um der Spur auf eigene Faust nachzugehen.",
-        "tag": "decision"
-      },
-      {
-        "id": "opt_grey_strap_discovery_2",
-        "playerText": "Dem Graumännchen den Riemen sofort zeigen: „Jemand aus dem Tal war bereits drin.",
-        "nextNodeId": "grey_climax",
-        "ocean": {
-          "C": 2,
-          "A": -1
+          "C": 1,
+          "E": 1,
+          "A": -1,
+          "N": -1
         },
         "effects": [
           {
@@ -815,17 +917,16 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
             "value": "revealed"
           }
         ],
-        "summary": "Du hast dem Graumännchen den gebrochenen Eid sofort offengelegt, auch auf die Gefahr hin, den Dorfbewohner auszuliefern.",
-        "tag": "decision"
+        "summary": "Du hast dem Graumännchen den Riemen gezeigt."
       },
       {
-        "id": "opt_grey_strap_discovery_3",
-        "playerText": "Den Riemen unauffällig mit dem Stiefel in den Schnee schieben, um den Eindringling vor dem Zorn des Berggeistes zu schützen.",
-        "nextNodeId": "grey_climax",
+        "id": "opt_grey_strap_discovery_2",
+        "playerText": "(Den Fuß daraufstellen.) Und wenn sich einer nicht daran hält?",
+        "nextNodeId": "grey_m2_b_re",
         "ocean": {
-          "A": 2,
-          "N": 1,
-          "C": -1
+          "O": 1,
+          "A": 1,
+          "C": -2
         },
         "effects": [
           {
@@ -834,26 +935,882 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
             "value": "hidden"
           }
         ],
-        "summary": "Du hast die Spur des Eindringlings im Schnee verborgen, um das Dorf vor dem Zorn des Graumännchens zu schützen.",
-        "tag": "decision"
+        "summary": "Du hast den Riemen gesehen und den Fuß daraufgestellt."
+      },
+      {
+        "id": "opt_grey_strap_discovery_3",
+        "playerText": "(Nichts sagen und zuhören.)",
+        "nextNodeId": "grey_m2_c_re",
+        "ocean": {
+          "C": 1,
+          "N": 1,
+          "O": -1,
+          "E": -1
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "mine_strap",
+            "value": "unspoken"
+          }
+        ],
+        "summary": "Du hast den Riemen gesehen und nichts gesagt."
       }
     ],
     "npcId": "graumaennchen"
   },
-  "grey_climax": {
-    "id": "grey_climax",
+  "grey_m2_a_re": {
+    "id": "grey_m2_a_re",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Hörst du das Grollen? Die Luft aus dem Schacht wird wärmer. Lange hält die Schwelle nicht mehr – und unten im Tal warten die Leute auf ein Zeichen. Sag mir ohne Ausflüchte: Was sollen wir jetzt tun?",
+    "text": "Zeig her. Nein. Ist er nicht. Dann ist wieder einer drin.",
     "options": [
       {
-        "id": "opt_grey_climax_1",
-        "playerText": "Wir steigen jetzt gemeinsam mit Licht hinein. Wenn wir wegschauen, holt das, was da unten pocht, irgendwann den ganzen Berg.",
-        "nextNodeId": "grey_res_enter",
+        "id": "opt_grey_m2_a_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_knock_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m2_b_re": {
+    "id": "grey_m2_b_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Dann hört man ihn. Wenn man will.",
+    "options": [
+      {
+        "id": "opt_grey_m2_b_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_knock_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m2_c_re": {
+    "id": "grey_m2_c_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Du bist still. Das waren sie unten auch.",
+    "options": [
+      {
+        "id": "opt_grey_m2_c_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_knock_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_knock_shown": {
+    "id": "grey_knock_shown",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "(Warme Luft kommt aus dem Stollen. Dann drei Schläge. Pause. Drei Schläge.)\n\n„Hörst du das? Unten sagen sie, das ist der Berg.“",
+    "options": [
+      {
+        "id": "opt_grey_knock_shown_1",
+        "playerText": "Der Berg zählt nicht bis drei.",
+        "nextNodeId": "grey_m3_shown_a_re",
+        "ocean": {
+          "O": 2,
+          "E": -1,
+          "N": -1
+        },
+        "summary": "Dir ist aufgefallen, dass die Schläge einem Takt folgen."
+      },
+      {
+        "id": "opt_grey_knock_shown_2",
+        "playerText": "Das glaubst du doch selber nicht.",
+        "nextNodeId": "grey_m3_shown_b_re",
         "ocean": {
           "E": 2,
+          "O": -1,
+          "C": -1,
+          "A": -1
+        },
+        "summary": "Du hast dem Graumännchen nicht geglaubt, dass es nur der Berg ist."
+      },
+      {
+        "id": "opt_grey_knock_shown_3",
+        "playerText": "Wie lange geht das schon so?",
+        "nextNodeId": "grey_m3_shown_c_re",
+        "ocean": {
+          "C": 1,
+          "A": 1,
+          "N": 1,
+          "O": -1,
+          "E": -1
+        },
+        "summary": "Du hast gefragt, wie lange es schon klopft."
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m3_shown_a_re": {
+    "id": "grey_m3_shown_a_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Nein. Das tut er nicht.",
+    "options": [
+      {
+        "id": "opt_grey_m3_shown_a_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_days_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m3_shown_b_re": {
+    "id": "grey_m3_shown_b_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Nein. Schon lange nicht mehr.",
+    "options": [
+      {
+        "id": "opt_grey_m3_shown_b_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_days_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m3_shown_c_re": {
+    "id": "grey_m3_shown_c_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Zwei Nächte. Und es wird langsamer.",
+    "options": [
+      {
+        "id": "opt_grey_m3_shown_c_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_days_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_days_shown": {
+    "id": "grey_days_shown",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Vor dreißig Jahren hat es genauso geklopft. Sechs Tage lang. Unten haben sie gesagt, das ist der Berg. Dann war es still.",
+    "options": [
+      {
+        "id": "opt_grey_days_shown_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_wood_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_wood_shown": {
+    "id": "grey_wood_shown",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Siehst du das Holz da am Eingang? Mehr hält den Stollen nicht. Und es ist morsch.",
+    "options": [
+      {
+        "id": "opt_grey_wood_shown_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_danger_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_danger_shown": {
+    "id": "grey_danger_shown",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Drinnen ist es noch schlimmer. Seit dem Einsturz hält da keine Decke mehr. Wer da reingeht, der stirbt. Das ist sicher.",
+    "options": [
+      {
+        "id": "opt_grey_danger_shown_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_beam_shown"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_beam_shown": {
+    "id": "grey_beam_shown",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Da drin lebt noch einer. Das wissen wir jetzt beide. Was machst du?",
+    "options": [
+      {
+        "id": "opt_grey_beam_shown_1",
+        "playerText": "Ich gehe da jetzt rein, egal was passiert.",
+        "nextNodeId": "grey_res_shown_a",
+        "ocean": {
           "O": 1,
+          "E": 1,
+          "A": 1,
+          "C": -1,
           "N": -2
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "honest"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "shown_a"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du bist selbst in den Silberstollen gegangen."
+      },
+      {
+        "id": "opt_grey_beam_shown_2",
+        "playerText": "Allein ist das viel zu gefährlich. Ich hole Hilfe aus dem Dorf.",
+        "nextNodeId": "grey_res_shown_b",
+        "ocean": {
+          "C": 1,
+          "E": 1,
+          "A": 1,
+          "O": -1
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "village"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "shown_b"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du hast die Leute aus dem Dorf zum Stollen geholt."
+      },
+      {
+        "id": "opt_grey_beam_shown_3",
+        "playerText": "Da gehe ich nicht rein, das ist lebensgefährlich. Und sonst soll da auch keiner rein.",
+        "nextNodeId": "grey_res_shown_c",
+        "ocean": {
+          "C": 1,
+          "N": 1,
+          "O": -1,
+          "A": -2
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "sealed"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "shown_c"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du hast gesagt, dass keiner in den Stollen gehen soll."
+      },
+      {
+        "id": "opt_grey_beam_shown_4",
+        "playerText": "Warum ich? Du bist doch hier der Bergmann.",
+        "nextNodeId": "grey_res_shown_d",
+        "ocean": {
+          "O": 1,
+          "N": 1,
+          "C": -1,
+          "E": -2
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "refused"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "shown_d"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du hast das Graumännchen gefragt, warum es nicht selbst hineingeht."
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res_shown_a": {
+    "id": "grey_res_shown_a",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Halt dich links. Rechts ist damals alles runtergekommen.“\n\n(Du folgst dem Klopfen. Nach langer Zeit kommt ihr zu zweit heraus. Er hat Silber in der Tasche und wunde Hände.)\n\n„Ich war mir sicher, du stirbst da drin. Damals hat es sechs Tage geklopft, und keiner ist rein.“",
+    "options": [
+      {
+        "id": "opt_grey_res_shown_a_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_shown_a": {
+    "id": "grey_idle_shown_a",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Er hat gefragt, wie du heißt. Ich wusste es nicht.",
+    "options": [
+      {
+        "id": "opt_grey_idle_shown_a_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_res_shown_b": {
+    "id": "grey_res_shown_b",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Die kommen nicht. Damals ist auch keiner gekommen.“\n\n(Du zeigst ihnen den Riemen. Sie kommen sofort, mit Seilen, und ziehen ihn zu zehnt heraus. Das Silber bleibt liegen.)\n\n„So viele. Und so schnell.“",
+    "options": [
+      {
+        "id": "opt_grey_res_shown_b_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_shown_b": {
+    "id": "grey_idle_shown_b",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Sie haben mir ein Brot dagelassen. Mir.",
+    "options": [
+      {
+        "id": "opt_grey_idle_shown_b_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_res_shown_c": {
+    "id": "grey_res_shown_c",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Dann ruf ihn wenigstens.“\n\n(Du rufst, und jemand antwortet. Er hat im Dunkeln den Weg verloren. Jetzt kriecht er deiner Stimme nach, bis er draußen ist.)\n\n„Mehr hat es nicht gebraucht. Nur einen, der ruft.“",
+    "options": [
+      {
+        "id": "opt_grey_res_shown_c_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_shown_c": {
+    "id": "grey_idle_shown_c",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Er ist unten bei seiner Familie. Ohne Silber. Aber unten.",
+    "options": [
+      {
+        "id": "opt_grey_idle_shown_c_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_res_shown_d": {
+    "id": "grey_res_shown_d",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Das war ich mal. Gut, dann hole ich ihn. Mir passiert da drin nichts mehr.“\n\n(Nach langer Zeit bringt es ihn heraus.)",
+    "options": [
+      {
+        "id": "opt_grey_res_shown_d_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_shown_d": {
+    "id": "grey_idle_shown_d",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Er lebt. Er hat mich angesehen, als würde er mich kennen.",
+    "options": [
+      {
+        "id": "opt_grey_idle_shown_d_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_knock_silent": {
+    "id": "grey_knock_silent",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "(Warme Luft kommt aus dem Stollen. Dann drei Schläge. Pause. Drei Schläge.)\n\n„Hörst du das? Unten sagen sie, das ist der Berg.“",
+    "options": [
+      {
+        "id": "opt_grey_knock_silent_1",
+        "playerText": "Der Berg zählt nicht bis drei.",
+        "nextNodeId": "grey_m3_silent_a_re",
+        "ocean": {
+          "O": 2,
+          "E": -1,
+          "N": -1
+        },
+        "summary": "Dir ist aufgefallen, dass die Schläge einem Takt folgen."
+      },
+      {
+        "id": "opt_grey_knock_silent_2",
+        "playerText": "Das glaubst du doch selber nicht.",
+        "nextNodeId": "grey_m3_silent_b_re",
+        "ocean": {
+          "E": 2,
+          "O": -1,
+          "C": -1,
+          "A": -1
+        },
+        "summary": "Du hast dem Graumännchen nicht geglaubt, dass es nur der Berg ist."
+      },
+      {
+        "id": "opt_grey_knock_silent_3",
+        "playerText": "Wie lange geht das schon so?",
+        "nextNodeId": "grey_m3_silent_c_re",
+        "ocean": {
+          "C": 1,
+          "A": 1,
+          "N": 1,
+          "O": -1,
+          "E": -1
+        },
+        "summary": "Du hast gefragt, wie lange es schon klopft."
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m3_silent_a_re": {
+    "id": "grey_m3_silent_a_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Nein. Das tut er nicht.",
+    "options": [
+      {
+        "id": "opt_grey_m3_silent_a_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_days_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m3_silent_b_re": {
+    "id": "grey_m3_silent_b_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Nein. Schon lange nicht mehr.",
+    "options": [
+      {
+        "id": "opt_grey_m3_silent_b_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_days_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_m3_silent_c_re": {
+    "id": "grey_m3_silent_c_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Zwei Nächte. Und es wird langsamer.",
+    "options": [
+      {
+        "id": "opt_grey_m3_silent_c_re_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_days_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_days_silent": {
+    "id": "grey_days_silent",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Vor dreißig Jahren hat es genauso geklopft. Sechs Tage lang. Unten haben sie gesagt, das ist der Berg. Dann war es still.",
+    "options": [
+      {
+        "id": "opt_grey_days_silent_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_wood_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_wood_silent": {
+    "id": "grey_wood_silent",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Siehst du das Holz da am Eingang? Mehr hält den Stollen nicht. Und es ist morsch.",
+    "options": [
+      {
+        "id": "opt_grey_wood_silent_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_danger_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_danger_silent": {
+    "id": "grey_danger_silent",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Drinnen ist es noch schlimmer. Seit dem Einsturz hält da keine Decke mehr. Wer da reingeht, der stirbt. Das ist sicher.",
+    "options": [
+      {
+        "id": "opt_grey_danger_silent_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_beam_silent"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_beam_silent": {
+    "id": "grey_beam_silent",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Jetzt hast du es selbst gehört. Und was machst du?",
+    "options": [
+      {
+        "id": "opt_grey_beam_silent_1",
+        "playerText": "Ich gehe da jetzt rein, egal was passiert.",
+        "nextNodeId": "grey_res_silent_a",
+        "ocean": {
+          "O": 1,
+          "E": 1,
+          "A": 1,
+          "C": -1,
+          "N": -2
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "honest"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "silent_a"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du bist selbst in den Silberstollen gegangen."
+      },
+      {
+        "id": "opt_grey_beam_silent_2",
+        "playerText": "Allein ist das viel zu gefährlich. Ich hole Hilfe aus dem Dorf.",
+        "nextNodeId": "grey_res_silent_b",
+        "ocean": {
+          "C": 1,
+          "E": 1,
+          "A": 1,
+          "O": -1
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "village"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "silent_b"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du hast die Leute aus dem Dorf zum Stollen geholt."
+      },
+      {
+        "id": "opt_grey_beam_silent_3",
+        "playerText": "Da gehe ich nicht rein, das ist lebensgefährlich. Und sonst soll da auch keiner rein.",
+        "nextNodeId": "grey_res_nogo",
+        "ocean": {
+          "C": 1,
+          "N": 1,
+          "O": -1,
+          "A": -2
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "nogo_sealed"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "silent_c"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "dead"
+          },
+          {
+            "type": "recordNoGo",
+            "reasonId": "mine_sealed"
+          }
+        ],
+        "summary": "Du wusstest von dem Riemen, hast geschwiegen und keinen in den Stollen gelassen."
+      },
+      {
+        "id": "opt_grey_beam_silent_4",
+        "playerText": "Warum ich? Du bist doch hier der Bergmann.",
+        "nextNodeId": "grey_res_silent_d",
+        "ocean": {
+          "O": 1,
+          "N": 1,
+          "C": -1,
+          "E": -2
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_choice",
+            "value": "refused"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_outcome",
+            "value": "silent_d"
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_rescue",
+            "value": "alive"
+          }
+        ],
+        "summary": "Du hast das Graumännchen gefragt, warum es nicht selbst hineingeht."
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res_silent_a": {
+    "id": "grey_res_silent_a",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Wozu? Unten sagen sie doch, das ist der Berg.“\n\n(Du folgst dem Klopfen. Nach langer Zeit kommt ihr zu zweit heraus. Ihm fehlt ein Riemen am Stiefel.)\n\n„Den Riemen hattest du gesehen. Sag so etwas gleich.“",
+    "options": [
+      {
+        "id": "opt_grey_res_silent_a_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_silent_a": {
+    "id": "grey_idle_silent_a",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Du schon wieder. Was hast du diesmal gesehen?",
+    "options": [
+      {
+        "id": "opt_grey_idle_silent_a_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_res_silent_b": {
+    "id": "grey_res_silent_b",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Und was sagst du ihnen?“\n\n(Du sagst nur, dass es klopft. Ein paar kommen mit, mit Lampen und Hacken. Sie holen den Mann heraus. Dann sehen sie das Silber.)\n\n„Jetzt wissen alle, wo es liegt.“",
+    "options": [
+      {
+        "id": "opt_grey_res_silent_b_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_silent_b": {
+    "id": "grey_idle_silent_b",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Sie grüßen mich jetzt. Von weitem.",
+    "options": [
+      {
+        "id": "opt_grey_idle_silent_b_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_res_nogo": {
+    "id": "grey_res_nogo",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "(Ihr bleibt draußen. Das Klopfen wird langsamer. Dann hört es auf.)\n\n„Das war nur der Berg. So sagt man doch.“",
+    "options": [
+      {
+        "id": "opt_grey_res_nogo_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_dead"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_silent_c": {
+    "id": "grey_idle_silent_c",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Hier gibt es nichts mehr zu hören.",
+    "options": [
+      {
+        "id": "opt_grey_idle_silent_c_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_res_silent_d": {
+    "id": "grey_res_silent_d",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Bergmann. So hat mich lange keiner genannt. Dann warten wir eben beide.“\n\n(Ihr wartet. Das Klopfen wird immer langsamer. Da geht es doch hinein und bringt ihn heraus.)\n\n„Das war knapp.“",
+    "options": [
+      {
+        "id": "opt_grey_res_silent_d_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_after_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_idle_silent_d": {
+    "id": "grey_idle_silent_d",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Er ist an mir vorbeigelaufen und hat sich nicht umgedreht. Das kenne ich.",
+    "options": [
+      {
+        "id": "opt_grey_idle_silent_d_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "repeatable": true
+  },
+  "grey_after_alive": {
+    "id": "grey_after_alive",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Der hier lebt. Aber morgen kommt der Nächste. Im Dorf haben sie Hunger, und hier liegt Silber. Da hält ein Verbot keinen auf. Es werden noch etliche hier sterben müssen.",
+    "options": [
+      {
+        "id": "opt_grey_after_alive_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_close_alive"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "sceneId": "path1_graumaennchen",
+    "storyManaged": true
+  },
+  "grey_close_alive": {
+    "id": "grey_close_alive",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Ein paar Schläge gegen das Holz, und der Eingang stürzt ein. Dann stirbt hier keiner mehr. Aber an das Silber kommt auch keiner mehr. Was meinst du?",
+    "options": [
+      {
+        "id": "opt_grey_close_alive_1",
+        "playerText": "Schlag es raus.",
+        "nextNodeId": "grey_res5_alive_a",
+        "ocean": {
+          "C": 1,
+          "N": 1,
+          "O": -1,
+          "E": -1,
+          "A": -1
         },
         "effects": [
           {
@@ -863,24 +1820,23 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
           },
           {
             "type": "setFlag",
-            "key": "path1_choice",
-            "value": "crystal"
+            "key": "path1_entrance",
+            "value": "closed"
           },
           {
             "type": "completeScene",
             "sceneId": "path1_graumaennchen"
           }
         ],
-        "summary": "Du hast dich entschieden, den alten Eid zu brechen und gemeinsam mit dem Graumännchen ins Ungewisse des Stollens zu steigen.",
-        "tag": "decision"
+        "summary": "Du hast den Eingang zum Silberstollen einreißen lassen."
       },
       {
-        "id": "opt_grey_climax_2",
-        "playerText": "Lass mich allein ohne Eisen ein Stück hineingehen. Wenn der Eindringling aus dem Dorf noch da unten liegt, trage ich das Risiko – nicht die Familien.",
-        "nextNodeId": "grey_res_solo",
+        "id": "opt_grey_close_alive_2",
+        "playerText": "Lass es stehen. Das sollen die im Dorf selber entscheiden.",
+        "nextNodeId": "grey_res5_alive_b",
         "ocean": {
-          "A": 2,
           "O": 1,
+          "C": -2,
           "N": -1
         },
         "effects": [
@@ -891,25 +1847,24 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
           },
           {
             "type": "setFlag",
-            "key": "path1_choice",
-            "value": "honest"
+            "key": "path1_entrance",
+            "value": "open"
           },
           {
             "type": "completeScene",
             "sceneId": "path1_graumaennchen"
           }
         ],
-        "summary": "Du hast dich bereit erklärt, allein und unbewaffnet in den Stollen zu gehen, um nach einem möglichen Vermissten zu suchen.",
-        "tag": "decision"
+        "summary": "Du hast den Silberstollen offen gelassen."
       },
       {
-        "id": "opt_grey_climax_3",
-        "playerText": "Der Berg bleibt heute zu. Ich gehe zurück ins Tal und warne den Steiger – die Menschen müssen selbst entscheiden, welchen Preis sie tragen wollen.",
-        "nextNodeId": "grey_res_warn",
+        "id": "opt_grey_close_alive_3",
+        "playerText": "Erst sollen sie die Decke abstützen. Dann können sie graben.",
+        "nextNodeId": "grey_res5_alive_c",
         "ocean": {
-          "C": 2,
-          "N": 2,
-          "E": -1
+          "C": 1,
+          "E": 1,
+          "A": 1
         },
         "effects": [
           {
@@ -919,25 +1874,93 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
           },
           {
             "type": "setFlag",
-            "key": "path1_choice",
-            "value": "strict"
+            "key": "path1_entrance",
+            "value": "supported"
           },
           {
             "type": "completeScene",
             "sceneId": "path1_graumaennchen"
           }
         ],
-        "summary": "Du hast einen Alleingang abgelehnt und die Verantwortung zurück in die Hände des Dorfes und des Steigers gelegt.",
-        "tag": "decision"
-      },
+        "summary": "Du wolltest, dass der Silberstollen erst abgestützt wird."
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res5_alive_a": {
+    "id": "grey_res5_alive_a",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "(Ein paar Schläge, dann bricht der Eingang zusammen.)\n\n„So. Jetzt klopft hier keiner mehr.“",
+    "options": [
       {
-        "id": "opt_grey_climax_4",
-        "playerText": "Soll das Tal doch sehen, wo es bleibt – wir lösen den Überhang und schütten den Stollen samt allem darin für immer zu.",
-        "nextNodeId": "grey_res_nogo",
+        "id": "opt_grey_res5_alive_a_1",
+        "playerText": "Und was wird jetzt aus dir?",
+        "nextNodeId": "grey_bye_alive_a_re"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res5_alive_b": {
+    "id": "grey_res5_alive_b",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Dann stehe ich morgen wieder hier.",
+    "options": [
+      {
+        "id": "opt_grey_res5_alive_b_1",
+        "playerText": "Und was wird jetzt aus dir?",
+        "nextNodeId": "grey_bye_alive_b_re"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res5_alive_c": {
+    "id": "grey_res5_alive_c",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Das dauert bis zum Frühjahr. So lange haben sie Hunger.",
+    "options": [
+      {
+        "id": "opt_grey_res5_alive_c_1",
+        "playerText": "Und was wird jetzt aus dir?",
+        "nextNodeId": "grey_bye_alive_c_re"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_after_dead": {
+    "id": "grey_after_dead",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Morgen kommt der Nächste. Im Dorf haben sie Hunger, und hier liegt Silber. Da hält ein Verbot keinen auf. Es werden noch etliche hier sterben müssen.",
+    "options": [
+      {
+        "id": "opt_grey_after_dead_1",
+        "playerText": "Weiter",
+        "nextNodeId": "grey_close_dead"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "sceneId": "path1_graumaennchen",
+    "storyManaged": true
+  },
+  "grey_close_dead": {
+    "id": "grey_close_dead",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Ein paar Schläge gegen das Holz, und der Eingang stürzt ein. Dann stirbt hier keiner mehr. Aber an das Silber kommt auch keiner mehr. Was meinst du?",
+    "options": [
+      {
+        "id": "opt_grey_close_dead_1",
+        "playerText": "Schlag es raus.",
+        "nextNodeId": "grey_res5_dead_a",
         "ocean": {
-          "A": -3,
-          "N": -1,
-          "E": 1
+          "C": 1,
+          "N": 1,
+          "O": -1,
+          "E": -1,
+          "A": -1
         },
         "effects": [
           {
@@ -947,32 +1970,180 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
           },
           {
             "type": "setFlag",
-            "key": "path1_choice",
-            "value": "nogo_sealed"
+            "key": "path1_entrance",
+            "value": "closed"
           },
           {
             "type": "completeScene",
             "sceneId": "path1_graumaennchen"
-          },
-          {
-            "type": "recordNoGo",
-            "reasonId": "mine_sealed"
           }
         ],
-        "summary": "Schatten auf Weg 1: Du hast den Silberstollen ohne Rücksicht auf Vermisste oder das hungernde Tal zuschütten lassen.",
-        "tag": "decision"
+        "summary": "Du hast den Eingang zum Silberstollen einreißen lassen."
+      },
+      {
+        "id": "opt_grey_close_dead_2",
+        "playerText": "Lass es stehen. Das sollen die im Dorf selber entscheiden.",
+        "nextNodeId": "grey_res5_dead_b",
+        "ocean": {
+          "O": 1,
+          "C": -2,
+          "N": -1
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_solved",
+            "value": true
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_entrance",
+            "value": "open"
+          },
+          {
+            "type": "completeScene",
+            "sceneId": "path1_graumaennchen"
+          }
+        ],
+        "summary": "Du hast den Silberstollen offen gelassen."
+      },
+      {
+        "id": "opt_grey_close_dead_3",
+        "playerText": "Erst sollen sie die Decke abstützen. Dann können sie graben.",
+        "nextNodeId": "grey_res5_dead_c",
+        "ocean": {
+          "C": 1,
+          "E": 1,
+          "A": 1
+        },
+        "effects": [
+          {
+            "type": "setFlag",
+            "key": "path1_solved",
+            "value": true
+          },
+          {
+            "type": "setFlag",
+            "key": "path1_entrance",
+            "value": "supported"
+          },
+          {
+            "type": "completeScene",
+            "sceneId": "path1_graumaennchen"
+          }
+        ],
+        "summary": "Du wolltest, dass der Silberstollen erst abgestützt wird."
       }
     ],
     "npcId": "graumaennchen"
   },
-  "grey_res_enter": {
-    "id": "grey_res_enter",
+  "grey_res5_dead_a": {
+    "id": "grey_res5_dead_a",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Du weißt nicht, was du da forderst… aber vielleicht hast du recht: Wegsehen rettet keinen mehr. Nimm das Zeichen aus der Truhe an der Kreuzung – der Berg wird sich merken, wer zuerst die Schwelle überschritt.",
+    "text": "(Ein paar Schläge, dann bricht der Eingang zusammen.)\n\n„Dann liegen da jetzt zwei.“",
     "options": [
       {
-        "id": "opt_grey_res_enter_close",
+        "id": "opt_grey_res5_dead_a_1",
+        "playerText": "Ich hätte reingehen müssen.",
+        "nextNodeId": "grey_bye_dead_a_re"
+      },
+      {
+        "id": "opt_grey_res5_dead_a_2",
+        "playerText": "Es war zu gefährlich. Das hast du selbst gesagt.",
+        "nextNodeId": "grey_bye_dead_b_re"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res5_dead_b": {
+    "id": "grey_res5_dead_b",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Dann stehe ich morgen wieder hier.",
+    "options": [
+      {
+        "id": "opt_grey_res5_dead_b_1",
+        "playerText": "Ich hätte reingehen müssen.",
+        "nextNodeId": "grey_bye_dead_a_re"
+      },
+      {
+        "id": "opt_grey_res5_dead_b_2",
+        "playerText": "Es war zu gefährlich. Das hast du selbst gesagt.",
+        "nextNodeId": "grey_bye_dead_b_re"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_res5_dead_c": {
+    "id": "grey_res5_dead_c",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Das dauert bis zum Frühjahr. So lange haben sie Hunger.",
+    "options": [
+      {
+        "id": "opt_grey_res5_dead_c_1",
+        "playerText": "Ich hätte reingehen müssen.",
+        "nextNodeId": "grey_bye_dead_a_re"
+      },
+      {
+        "id": "opt_grey_res5_dead_c_2",
+        "playerText": "Es war zu gefährlich. Das hast du selbst gesagt.",
+        "nextNodeId": "grey_bye_dead_b_re"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_bye_alive_a_re": {
+    "id": "grey_bye_alive_a_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Dreißig Jahre habe ich hier aufgepasst. Jetzt gibt es nichts mehr, worauf ich aufpassen muss.",
+    "options": [
+      {
+        "id": "opt_grey_bye_alive_a_re_1",
+        "playerText": "Wie heißt du eigentlich?",
+        "nextNodeId": "grey_end_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_bye_alive_b_re": {
+    "id": "grey_bye_alive_b_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Ich passe auf. Wie immer. Aber heute ist einer rausgekommen.",
+    "options": [
+      {
+        "id": "opt_grey_bye_alive_b_re_1",
+        "playerText": "Wie heißt du eigentlich?",
+        "nextNodeId": "grey_end_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_bye_alive_c_re": {
+    "id": "grey_bye_alive_c_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Ich zeige ihnen, wo sie das Holz hinstellen müssen. Das weiß keiner so gut wie ich.",
+    "options": [
+      {
+        "id": "opt_grey_bye_alive_c_re_1",
+        "playerText": "Wie heißt du eigentlich?",
+        "nextNodeId": "grey_end_alive"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_end_alive": {
+    "id": "grey_end_alive",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Veit. Das hat mich dreißig Jahre keiner gefragt.“\n\n(Du gehst den Weg hinunter. Als du dich noch einmal umdrehst, steht es immer noch da und schaut dir nach.)",
+    "options": [
+      {
+        "id": "opt_grey_end_alive_close",
         "playerText": "Gespräch beenden",
         "nextNodeId": null,
         "action": {
@@ -983,14 +2154,42 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     ],
     "npcId": "graumaennchen"
   },
-  "grey_res_solo": {
-    "id": "grey_res_solo",
+  "grey_bye_dead_a_re": {
+    "id": "grey_bye_dead_a_re",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Ohne Eisen, ohne Schutz – nur für einen Fremden aus dem Tal? Entweder bist du ein Narr oder der Erste seit dreißig Jahren, dem der Berg zuhört. Schau an der Schutzhütte in die Truhe.",
+    "text": "Ja. Aber das hat wenigstens mal einer gesagt.",
     "options": [
       {
-        "id": "opt_grey_res_solo_close",
+        "id": "opt_grey_bye_dead_a_re_1",
+        "playerText": "Wie hat er geheißen?",
+        "nextNodeId": "grey_end_dead"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_bye_dead_b_re": {
+    "id": "grey_bye_dead_b_re",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Ja. Das habe ich gesagt. Es stimmt ja auch.",
+    "options": [
+      {
+        "id": "opt_grey_bye_dead_b_re_1",
+        "playerText": "Wie hat er geheißen?",
+        "nextNodeId": "grey_end_dead"
+      }
+    ],
+    "npcId": "graumaennchen"
+  },
+  "grey_end_dead": {
+    "id": "grey_end_dead",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "„Das weiß ich nicht. Frag unten im Dorf. Einer muss es ihnen sagen.“\n\n(Du hebst den Riemen auf und steckst ihn ein. Unten wird ihn jemand erkennen.)",
+    "options": [
+      {
+        "id": "opt_grey_end_dead_close",
         "playerText": "Gespräch beenden",
         "nextNodeId": null,
         "action": {
@@ -1001,14 +2200,14 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     ],
     "npcId": "graumaennchen"
   },
-  "grey_res_warn": {
-    "id": "grey_res_warn",
+  "grey_back_closed": {
+    "id": "grey_back_closed",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Ein nüchterner Kopf. Leicht wird der Gang ins Tal nicht – Hunger hört nicht gern auf Warnungen. Doch das Wort gegenüber dem Berg steht noch. Dein Zeichen wartet an der Hütte.",
+    "text": "Es waren schon welche mit Hacken hier. Sie sind wieder umgekehrt. Hungrig, aber alle.",
     "options": [
       {
-        "id": "opt_grey_res_warn_close",
+        "id": "opt_grey_back_closed_close",
         "playerText": "Gespräch beenden",
         "nextNodeId": null,
         "action": {
@@ -1017,16 +2216,23 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
         "tag": "close"
       }
     ],
-    "npcId": "graumaennchen"
+    "npcId": "graumaennchen",
+    "onEnter": [
+      {
+        "type": "setFlag",
+        "key": "path1_back_seen",
+        "value": true
+      }
+    ]
   },
-  "grey_res_nogo": {
-    "id": "grey_res_nogo",
+  "grey_back_open": {
+    "id": "grey_back_open",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "…Kalt wie taubes Erz. Wenn unten noch jemand atmet, erstickt er mit diesem Schlag. Geh mir aus den Augen – und wundere dich nicht, wenn der Entscheider deinen Namen schon kennt.",
+    "text": "Es waren schon wieder zwei hier. Ich zähle, wie viele reingehen. Und wie viele rauskommen.",
     "options": [
       {
-        "id": "opt_grey_res_nogo_close",
+        "id": "opt_grey_back_open_close",
         "playerText": "Gespräch beenden",
         "nextNodeId": null,
         "action": {
@@ -1035,13 +2241,45 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
         "tag": "close"
       }
     ],
-    "npcId": "graumaennchen"
+    "npcId": "graumaennchen",
+    "onEnter": [
+      {
+        "type": "setFlag",
+        "key": "path1_back_seen",
+        "value": true
+      }
+    ]
+  },
+  "grey_back_supported": {
+    "id": "grey_back_supported",
+    "speaker": "Das Graumännchen",
+    "speakerRole": "Hüter des alten Silberstollens",
+    "text": "Sie bringen Holz herauf. Keiner geht rein, bevor die Decke hält.",
+    "options": [
+      {
+        "id": "opt_grey_back_supported_close",
+        "playerText": "Gespräch beenden",
+        "nextNodeId": null,
+        "action": {
+          "type": "close"
+        },
+        "tag": "close"
+      }
+    ],
+    "npcId": "graumaennchen",
+    "onEnter": [
+      {
+        "type": "setFlag",
+        "key": "path1_back_seen",
+        "value": true
+      }
+    ]
   },
   "grey_idle": {
     "id": "grey_idle",
     "speaker": "Das Graumännchen",
     "speakerRole": "Hüter des alten Silberstollens",
-    "text": "Der Berg hat dein Wort gehört, Wandernde. Alles Weitere liegt nun an den anderen Wegen – und an dem, was in der Truhe an der Hütte auf dich wartet.",
+    "text": "Der Berg hat dein Wort gehört. Mehr sage ich dazu nicht.",
     "options": [
       {
         "id": "opt_grey_idle_close",
@@ -1484,7 +2722,7 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "id": "mushroom_1_root",
     "speaker": "Pilzling Morchel",
     "speakerRole": "Hüter der Felssporen auf Weg 1",
-    "text": "Pst! Nicht so laut auftreten! Hörst du das? Da oben am alten Silberstollen pocht es schon seit drei Nächten im Felsen – und vorgestern ist jemand mit schweren Stiefeln heimlich im Schnee vorbeigeschlichen!",
+    "text": "Pst! Nicht so laut auftreten! Hörst du das? Vorgestern Nacht ist einer mit schweren Stiefeln hier vorbeigeschlichen. Seitdem pocht es da oben im alten Silberstollen!",
     "options": [
       {
         "id": "opt_mushroom_1_root_1",
@@ -1522,7 +2760,7 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "id": "mushroom_1_steps",
     "speaker": "Pilzling Morchel",
     "speakerRole": "Hüter der Felssporen auf Weg 1",
-    "text": "Einer aus dem Dorf, ganz sicher! Unten ist die obere Zeche taub geschlagen – wenn kein frisches Silber kommt, hungern die Familien. Aber im tiefen Nordstollen gilt seit dem großen Einsturz vor dreißig Jahren der alte Schwur: Kein Eisen, kein Licht, kein Schritt!",
+    "text": "Einer aus dem Dorf, ganz sicher! Unten ist die obere Zeche taub geschlagen – wenn kein frisches Silber kommt, hungern die Familien. Aber im tiefen Nordstollen ist seit dem Einsturz vor dreißig Jahren alles verboten: kein Eisen, kein Licht, kein Schritt!",
     "options": [
       {
         "id": "opt_mushroom_1_steps_close",
@@ -1551,7 +2789,7 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "id": "mushroom_1_knocking",
     "speaker": "Pilzling Morchel",
     "speakerRole": "Hüter der Felssporen auf Weg 1",
-    "text": "Das ist kein gewöhnliches Knacken im Gestein! Seit dem alten Einsturz wacht das Graumännchen oben am Mundloch. Es hat damals die Überlebenden aus dem Schutt gezogen – im Tausch gegen den Schwur, den Stollen für immer zu meiden. Jetzt ist selbst das Graumännchen unruhig.",
+    "text": "Unten sagen sie, das ist der Berg. Das haben sie vor dreißig Jahren auch gesagt. Zwei sind damals rein, einer kam raus. Und seitdem steht das Graumännchen da oben. Vorher hat es keiner gesehen.",
     "options": [
       {
         "id": "opt_mushroom_1_knocking_close",
@@ -1580,7 +2818,7 @@ export const CANVAS_DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     "id": "mushroom_1_village",
     "speaker": "Pilzling Morchel",
     "speakerRole": "Hüter der Felssporen auf Weg 1",
-    "text": "Die Zeche steht vor dem Aus! Alle wissen, dass im gesperrten Nordstollen eine reiche Silberader liegt – aber der alte Eid verbietet jedes Eindringen. Oben am Stolleneingang wartet das Graumännchen. Pass auf, was du dort sagst!",
+    "text": "Die Zeche steht vor dem Aus! Alle wissen, dass im gesperrten Nordstollen eine reiche Silberader liegt – aber da darf seit dem Einsturz keiner mehr rein. Oben am Stolleneingang wartet das Graumännchen. Pass auf, was du dort sagst!",
     "options": [
       {
         "id": "opt_mushroom_1_village_close",
@@ -3020,6 +4258,273 @@ export const CANVAS_NPC_ENTRY_RULES: readonly NpcEntryRule[] = [
     "when": {
       "type": "notFlag",
       "key": "path1_solved"
+    }
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_shown_a",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "shown_a"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_shown_b",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "shown_b"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_shown_c",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "shown_c"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_shown_d",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "shown_d"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_silent_a",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "silent_a"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_silent_b",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "silent_b"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_silent_c",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "silent_c"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_idle_silent_d",
+    "priority": 20,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_outcome",
+          "equals": "silent_d"
+        }
+      ]
+    },
+    "repeatable": true
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_after_alive",
+    "priority": 110,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "notFlag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_rescue",
+          "equals": "alive"
+        }
+      ]
+    }
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_after_dead",
+    "priority": 110,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "notFlag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_rescue",
+          "equals": "dead"
+        }
+      ]
+    }
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_back_closed",
+    "priority": 30,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_entrance",
+          "equals": "closed"
+        },
+        {
+          "type": "notFlag",
+          "key": "path1_back_seen"
+        }
+      ]
+    }
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_back_open",
+    "priority": 30,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_entrance",
+          "equals": "open"
+        },
+        {
+          "type": "notFlag",
+          "key": "path1_back_seen"
+        }
+      ]
+    }
+  },
+  {
+    "npcId": "graumaennchen",
+    "startNodeId": "grey_back_supported",
+    "priority": 30,
+    "when": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "flag",
+          "key": "path1_solved"
+        },
+        {
+          "type": "flag",
+          "key": "path1_entrance",
+          "equals": "supported"
+        },
+        {
+          "type": "notFlag",
+          "key": "path1_back_seen"
+        }
+      ]
     }
   },
   {

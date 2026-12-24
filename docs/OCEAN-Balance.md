@@ -6,11 +6,11 @@ Dieser Bericht wird automatisch von `scripts/compile-dialogues.mjs` aus allen Ob
 
 | Dimension | Erwähnungen | Summe (+) | Summe (−) | Netto-Spanne |
 | :--- | :---: | :---: | :---: | :---: |
-| **O** | 25 | +27 | -3 | 30 |
-| **C** | 21 | +25 | -3 | 28 |
-| **E** | 26 | +27 | -4 | 31 |
-| **A** | 26 | +29 | -11 | 40 |
-| **N** | 30 | +24 | -15 | 39 |
+| **O** | 44 | +34 | -16 | 50 |
+| **C** | 40 | +34 | -15 | 49 |
+| **E** | 41 | +36 | -15 | 51 |
+| **A** | 40 | +34 | -18 | 52 |
+| **N** | 41 | +30 | -21 | 51 |
 
 ## Einzelne Entscheidungen mit OCEAN-Impulsen
 
@@ -34,16 +34,33 @@ Dieser Bericht wird automatisch von `scripts/compile-dialogues.mjs` aus allen Ob
 | Arvid.canvas | `arvid_after_chest` | Gehörte der Kristall dir? | `O+1, A+1` |
 | Arvid.canvas | `chest_locked_first` | Schon gut, schon gut – ich wollte nur sehen, ob sie offen ist. | `A+1, N+1` |
 | Arvid.canvas | `chest_locked_first` | Wieso? Was versteckst du denn da drin? | `O+1, E+1` |
-| Graumaennchen.canvas | `grey_root` | Mich schickt niemand. Ich habe das Pochen im Felsen gehört – was rührt sich da unten? | `O+2, N-1` |
-| Graumaennchen.canvas | `grey_root` | Die Familien unten im Tal sind am Ende ihrer Kräfte. Ich will verstehen, warum hier Silber liegt und niemand hinein darf. | `E+1, A+2` |
-| Graumaennchen.canvas | `grey_root` | Ich bleibe vor der Schwelle stehen. Sag mir erst, ob es überhaupt ratsam ist, hier länger zu verweilen. | `C+1, N+2` |
-| Graumaennchen.canvas | `grey_strap_discovery` | Den Riemen still aufheben und einstecken, um später selbst herauszufinden, wer hier war. | `O+2, C-1, E-1` |
-| Graumaennchen.canvas | `grey_strap_discovery` | Dem Graumännchen den Riemen sofort zeigen: „Jemand aus dem Tal war bereits drin. | `C+2, A-1` |
-| Graumaennchen.canvas | `grey_strap_discovery` | Den Riemen unauffällig mit dem Stiefel in den Schnee schieben, um den Eindringling vor dem Zorn des Berggeistes zu schützen. | `C-1, A+2, N+1` |
-| Graumaennchen.canvas | `grey_climax` | Wir steigen jetzt gemeinsam mit Licht hinein. Wenn wir wegschauen, holt das, was da unten pocht, irgendwann den ganzen Berg. | `O+1, E+2, N-2` |
-| Graumaennchen.canvas | `grey_climax` | Lass mich allein ohne Eisen ein Stück hineingehen. Wenn der Eindringling aus dem Dorf noch da unten liegt, trage ich das Risiko – nicht die Familien. | `O+1, A+2, N-1` |
-| Graumaennchen.canvas | `grey_climax` | Der Berg bleibt heute zu. Ich gehe zurück ins Tal und warne den Steiger – die Menschen müssen selbst entscheiden, welchen Preis sie tragen wollen. | `C+2, E-1, N+2` |
-| Graumaennchen.canvas | `grey_climax` | Soll das Tal doch sehen, wo es bleibt – wir lösen den Überhang und schütten den Stollen samt allem darin für immer zu. | `E+1, A-3, N-1` |
+| Graumaennchen.canvas | `grey_root` | Unten sagen sie, es pocht. Ich wollte wissen, ob das stimmt. | `O+2, C-1, A-1` |
+| Graumaennchen.canvas | `grey_root` | Kommt drauf an. Wem gehört der Stollen denn? | `O-1, C+2, A-1` |
+| Graumaennchen.canvas | `grey_root` | Nichts. Ich bin falsch abgebogen. | `C-1, E-2, N+2` |
+| Graumaennchen.canvas | `grey_root` | Du siehst aus, als hätte dich lange keiner was gefragt. | `O-1, E+2, A+2, N-2` |
+| Graumaennchen.canvas | `grey_strap_discovery` | (Den Riemen aufheben.) Der ist keine dreißig Jahre alt. | `C+1, E+1, A-1, N-1` |
+| Graumaennchen.canvas | `grey_strap_discovery` | (Den Fuß daraufstellen.) Und wenn sich einer nicht daran hält? | `O+1, C-2, A+1` |
+| Graumaennchen.canvas | `grey_strap_discovery` | (Nichts sagen und zuhören.) | `O-1, C+1, E-1, N+1` |
+| Graumaennchen.canvas | `grey_knock_shown` | Der Berg zählt nicht bis drei. | `O+2, E-1, N-1` |
+| Graumaennchen.canvas | `grey_knock_shown` | Das glaubst du doch selber nicht. | `O-1, C-1, E+2, A-1` |
+| Graumaennchen.canvas | `grey_knock_shown` | Wie lange geht das schon so? | `O-1, C+1, E-1, A+1, N+1` |
+| Graumaennchen.canvas | `grey_beam_shown` | Ich gehe da jetzt rein, egal was passiert. | `O+1, C-1, E+1, A+1, N-2` |
+| Graumaennchen.canvas | `grey_beam_shown` | Allein ist das viel zu gefährlich. Ich hole Hilfe aus dem Dorf. | `O-1, C+1, E+1, A+1` |
+| Graumaennchen.canvas | `grey_beam_shown` | Da gehe ich nicht rein, das ist lebensgefährlich. Und sonst soll da auch keiner rein. | `O-1, C+1, A-2, N+1` |
+| Graumaennchen.canvas | `grey_beam_shown` | Warum ich? Du bist doch hier der Bergmann. | `O+1, C-1, E-2, N+1` |
+| Graumaennchen.canvas | `grey_knock_silent` | Der Berg zählt nicht bis drei. | `O+2, E-1, N-1` |
+| Graumaennchen.canvas | `grey_knock_silent` | Das glaubst du doch selber nicht. | `O-1, C-1, E+2, A-1` |
+| Graumaennchen.canvas | `grey_knock_silent` | Wie lange geht das schon so? | `O-1, C+1, E-1, A+1, N+1` |
+| Graumaennchen.canvas | `grey_beam_silent` | Ich gehe da jetzt rein, egal was passiert. | `O+1, C-1, E+1, A+1, N-2` |
+| Graumaennchen.canvas | `grey_beam_silent` | Allein ist das viel zu gefährlich. Ich hole Hilfe aus dem Dorf. | `O-1, C+1, E+1, A+1` |
+| Graumaennchen.canvas | `grey_beam_silent` | Da gehe ich nicht rein, das ist lebensgefährlich. Und sonst soll da auch keiner rein. | `O-1, C+1, A-2, N+1` |
+| Graumaennchen.canvas | `grey_beam_silent` | Warum ich? Du bist doch hier der Bergmann. | `O+1, C-1, E-2, N+1` |
+| Graumaennchen.canvas | `grey_close_alive` | Schlag es raus. | `O-1, C+1, E-1, A-1, N+1` |
+| Graumaennchen.canvas | `grey_close_alive` | Lass es stehen. Das sollen die im Dorf selber entscheiden. | `O+1, C-2, N-1` |
+| Graumaennchen.canvas | `grey_close_alive` | Erst sollen sie die Decke abstützen. Dann können sie graben. | `C+1, E+1, A+1` |
+| Graumaennchen.canvas | `grey_close_dead` | Schlag es raus. | `O-1, C+1, E-1, A-1, N+1` |
+| Graumaennchen.canvas | `grey_close_dead` | Lass es stehen. Das sollen die im Dorf selber entscheiden. | `O+1, C-2, N-1` |
+| Graumaennchen.canvas | `grey_close_dead` | Erst sollen sie die Decke abstützen. Dann können sie graben. | `C+1, E+1, A+1` |
 | Holzweibchen.canvas | `wood_woman_dilemma` | Nur Bruch- und Totholz mit Maß entnehmen und im Frühjahr für jeden Stamm junge Setzlinge nachpflanzen. | `O+2, C+2, A+1` |
 | Holzweibchen.canvas | `wood_woman_dilemma` | Die Fällungen müssen sofort gestoppt werden – kein weiterer Baum darf der Axt zum Opfer fallen. | `E-1, A+1, N+2` |
 | Holzweibchen.canvas | `wood_woman_dilemma` | Das Überleben der frierenden Dorfbewohner geht vor – es muss genug Brennholz geschlagen werden. | `O-1, E+2, A+1` |

@@ -137,8 +137,23 @@ export class InventorySystem {
         } else if (choice === 'honest' || dialogue.isDialogueCompleted('grey_resolution_honest')) {
           name = 'Aufrichtige Silberstufe';
           description =
-            'Eine reine Silbererzstufe als Anerkennung für deinen persönlichen Einsatz für die Menschen im Tal.';
+            'Eine reine Silbererzstufe als Anerkennung für deinen persönlichen Abstieg in den brüchigen Silberstollen.';
           icon = '⛏️';
+        } else if (choice === 'village') {
+          name = 'Seil-Zeichen der Gemeinschaft';
+          description =
+            'Ein geknotetes Bergmannszeichen als Dank dafür, dass du das Dorf zur gemeinsamen Rettung gerufen hast.';
+          icon = '🪢';
+        } else if (choice === 'sealed') {
+          name = 'Rufstein vom Mundloch';
+          description =
+            'Ein heller Klangstein aus dem Stolleneingang – Erinnerung daran, dass manchmal eine einzige klare Stimme ein Leben rettet.';
+          icon = '🔔';
+        } else if (choice === 'refused') {
+          name = 'Alte Grubenmarke';
+          description =
+            'Eine abgenutzte Bergmannsmarke, die das Graumännchen dreißig Jahre lang am Stollen gehütet hat.';
+          icon = '🏮';
         } else if (choice === 'strict' || dialogue.isDialogueCompleted('grey_resolution_strict')) {
           name = 'Siegel des Bergfriedens';
           description =
@@ -147,7 +162,7 @@ export class InventorySystem {
         } else if (choice === 'nogo_sealed') {
           name = 'Taubes Schatten-Erz';
           description =
-            'Ein eisig schwerer Brocken aus dem verschütteten Stollen – stummes Mahnmal einer kalten Entscheidung.';
+            'Ein eisig schwerer Brocken aus dem verstummten Stollen – stummes Mahnmal einer kalten Entscheidung.';
           icon = '🪨';
         }
 

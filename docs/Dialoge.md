@@ -123,7 +123,55 @@ Die technische Quelle im Code liegt unter [`src/game/data/npcDialogues.ts`](../s
 
 ---
 
-### 2. Event: Nach Öffnen der Schatztruhe
+### 2. Event: Nach dem Steintor (Arvid schickt dich los)
+
+#### Knoten: `arvid_after_gate`
+
+> **Waldhüter Arvid:** „Na? Das große Tor gefunden? Siehst du – so einfach spaziert man hier nicht durch. Wenn du weiterwillst, musst du einen der anderen Pfade versuchen. Stelle dir vor du müsstest heute hier übernachten. Sag mir eins, ohne lang zu überlegen: Was würdest du dann heute weniger gern erleben wollen – ein gebrochenes Wort, ein unerreichbares Glück oder eine eiskalte Nacht?“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Ein gebrochenes Wort kann eine heile Welt zerstören.“ `-> arvid_mission_path1`
+- **2.** „Das mit dem Glück klingt besonders übel.“ `-> arvid_mission_path2`
+- **3.** „Eine eiskalte Nacht wäre nicht so toll. Ich habe nichts weiter dabei.“ `-> arvid_mission_path4`
+
+#### Knoten: `arvid_mission_path1`
+
+> **Waldhüter Arvid:** „Dann geh nach Norden. Da oben pocht es seit zwei Nächten. Der grüne Stein am Weganfang reagiert jetzt auf dich. In der Bergkurve hockt ein Pilz, der zu viel redet – aber hör ihm trotzdem zu.“
+
+*(Weiter)* `-> arvid_send_odd`
+
+#### Knoten: `arvid_mission_path2`
+
+> **Waldhüter Arvid:** „Nordosten. Der türkise Stein am Pfadanfang lässt dich durch. Wenn der Nebel sich lichtet und etwas im Wasser funkelt – steck die Hände lieber in die Taschen.“
+
+*(Weiter)* `-> arvid_send_odd`
+
+#### Knoten: `arvid_mission_path4`
+
+> **Waldhüter Arvid:** „Südosten. Der bernsteinfarbene Stein gibt dir den Pfad frei. Folge dem Geruch nach Rauch und frischem Harz. Viel Glück – du wirst es brauchen.“
+
+*(Weiter)* `-> arvid_send_odd`
+
+#### Knoten: `arvid_send_odd`
+
+> **Waldhüter Arvid:** „Ach ja. Wenn dich unterwegs einer nach dem Datum fragt, sag lieber nichts.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Was ist denn das für ein Quatsch?“ `-> arvid_send_riddle`
+
+#### Knoten: `arvid_send_riddle`
+
+> **Waldhüter Arvid:** „Habe ich damals auch gesagt. Auf deiner Karte steht, wie weit es ist. Wie lange es her ist, steht da nicht.“
+
+*(Weiter)* `-> arvid_send_end`
+
+#### Knoten: `arvid_send_end`
+
+> **Waldhüter Arvid:** „Da draußen ist manches noch nicht vorbei. Hör den Leuten einfach zu.“
+
+---
+
+### 3. Event: Nach Öffnen der Schatztruhe
 
 #### Knoten: `arvid_after_chest`
 
@@ -149,7 +197,7 @@ Die technische Quelle im Code liegt unter [`src/game/data/npcDialogues.ts`](../s
 
 ---
 
-### 3. Event: Nach Besuch des Riesen am Wehr (Weg 3)
+### 4. Event: Nach Besuch des Riesen am Wehr (Weg 3)
 
 #### Knoten: `arvid_after_giant`
 
@@ -175,7 +223,7 @@ Die technische Quelle im Code liegt unter [`src/game/data/npcDialogues.ts`](../s
 
 ---
 
-### 4. Standard / Idle-Dialog (Wiederholtes Ansprechen – unendlich oft wiederholbar)
+### 5. Standard / Idle-Dialog (Wiederholtes Ansprechen – unendlich oft wiederholbar)
 
 #### Knoten: `arvid_idle`
 
@@ -264,74 +312,428 @@ Die technische Quelle im Code liegt unter [`src/game/data/npcDialogues.ts`](../s
 ## Das Graumännchen
 **Rolle / Ort:** Hüter des alten Silberstollens
 
-### Knoten: `grey_root`
+*Quelle: [[Canvas/Graumaennchen.canvas]]*
 
-> **Das Graumännchen:** „Glück auf, Wandernde! Gut, dass du den Weg durch den Nebel bis zu diesem Stollenmundloch gefunden hast. Eine neue Silberader tief hier im Berg könnte unsere Mine und die Arbeiter retten. Doch ihr Auffinden verlangt Licht in einem Stollen, für den ein altes Verbot beziehungsweise ein geschworenes Versprechen gilt.“
+### Knoten: `grey_root` (Moment 1 – Am Stolleneingang)
 
-**Antwort-Optionen (Ich):**
-- **1.** „Warum hängt das Schicksal von Mine und Arbeitern an dieser neuen Silberader?“ `-> grey_silver_vein`
-- **2.** „Was hat es mit dem Verbot und dem Versprechen für diesen Stollen auf sich?“ `-> grey_prohibition`
-- **3.** „Wie können wir die Silberader im Dunkeln finden, wenn Licht dort verboten ist?“ `-> grey_light_choice`
-- **4.** „Ich denke über deine Worte nach. (Gespräch beenden)“ `(Aktion: close)`
-
-### Knoten: `grey_silver_vein`
-
-> **Das Graumännchen:** „Die oberen Gänge sind taub geschlagen. Wenn bis zum Ende des Mondes kein frisches Erz gefördert wird, wird die Zeche für immer geschlossen und die Bergleute verlieren ihr Auskommen. Ich weiß, dass die reiche Silberader im tiefen Nordstollen verläuft – aber ohne Licht kann niemand ihr glitzerndes Band im Gestein erkennen.“
+> **Das Graumännchen:** „Bleib da stehen. Was willst du?“
 
 **Antwort-Optionen (Ich):**
-- **1.** „Erzähl mir von dem Verbot und dem Versprechen im tiefen Stollen.“ `-> grey_prohibition`
-- **2.** „Welche Möglichkeiten haben wir, Licht in den Stollen zu bringen?“ `-> grey_light_choice`
-- **3.** „Zurück zum Anfang unseres Gesprächs.“ `-> grey_root`
+- **1.** „Unten sagen sie, es pocht. Ich wollte wissen, ob das stimmt.“ `-> grey_m1_a_re`
+- **2.** „Kommt drauf an. Wem gehört der Stollen denn?“ `-> grey_m1_b_re`
+- **3.** „Nichts. Ich bin falsch abgebogen.“ `-> grey_m1_c_re`
+- **4.** „Du siehst aus, als hätte dich lange keiner was gefragt.“ `-> grey_m1_d_re`
 
-### Knoten: `grey_prohibition`
+### Knoten: `grey_m1_a_re` (Antwort 1a)
 
-> **Das Graumännchen:** „Vor einer Generation stürzte der hintere First ein. Als die Eingeschlossenen gerettet wurden, gaben die Ältesten dem Berg das feierliche Versprechen, niemals wieder mit offenem Grubenfeuer oder Talglicht in diesen gesperrten Stollen einzufahren. Seitdem gilt das strenge Verbot: Kein offenes Licht darf die Schwelle passieren.“
-
-**Antwort-Optionen (Ich):**
-- **1.** „Gilt das Verbot für jedes Licht – oder nur für offenes Grubenfeuer?“ `-> grey_light_choice`
-- **2.** „Was wiegt schwerer: das alte Versprechen oder die Rettung der Arbeiter?“ `-> grey_dilemma`
-- **3.** „Zurück zur Übersicht.“ `-> grey_root`
-
-### Knoten: `grey_light_choice`
-
-> **Das Graumännchen:** „Du hörst genau hin! Das Verbot untersagt offenes Grubenlicht, das den Berg wärmt und Rauch wirft. Doch in der Schatztruhe vor der Schutzhütte auf der Kreuzung liegt ein kalt leuchtender Waldkristall. Oder man bittet die Ältesten offen um Entbindung vom Versprechen, um die Arbeiter zu retten. Welchen Weg hältst du für richtig?“
+> **Das Graumännchen:** „Stimmt. Seit vorgestern Nacht. Du bist der Erste, der nachsehen kommt.“
 
 **Antwort-Optionen (Ich):**
-- **1.** „Wir nutzen das kalte Kristalllicht aus der Truhe – so bleibt der Wortlaut des Versprechens gewahrt.“ `-> grey_resolution_crystal`
-- **2.** „Ein Versprechen darf man nicht durch eine List umgehen – wir sollten das Verbot offen mit den Arbeitern prüfen.“ `-> grey_resolution_honest`
-- **3.** „Das Versprechen an den Berg ist unantastbar – der Stollen muss dunkel bleiben.“ `-> grey_resolution_strict`
+- **1.** „Weiter“ `-> grey_story`
 
-### Knoten: `grey_dilemma`
+### Knoten: `grey_m1_b_re` (Antwort 1b)
 
-> **Das Graumännchen:** „Genau deshalb warte ich hier vor dem Höhleneingang auf jemanden von außerhalb. Ein gebrochener Schwur nimmt den Bergleuten ihre Ehre und ihren Schutz – doch eine geschlossene Mine nimmt ihnen das Brot. Nur wer beides achtet, findet den wahren Weg zur Silberader.“
+> **Das Graumännchen:** „Auf dem Papier dem Steiger. Dem Berg, sagen sie unten. Mich hat keiner gefragt.“
 
 **Antwort-Optionen (Ich):**
-- **1.** „Lass uns überlegen, wie wir Licht in den Stollen bringen können.“ `-> grey_light_choice`
-- **2.** „Zurück zum Hauptgespräch.“ `-> grey_root`
+- **1.** „Weiter“ `-> grey_story`
 
-### Knoten: `grey_resolution_crystal`
+### Knoten: `grey_m1_c_re` (Antwort 1c)
 
-> **Das Graumännchen:** „Ein kluger Gedanke! Der stille Glanz aus der Truhe an der Schutzhütte trägt weder Flamme noch Rauch in den Stollen und bringt dennoch das Silber im Fels zum Aufleuchten. Wenn du die Truhe an der Hütte geöffnet hast, steht uns die Entdeckung der Silberader offen!“
-
-**Antwort-Optionen (Ich):**
-- **1.** „Ich habe noch eine andere Frage zum Stollen.“ `-> grey_root`
-- **2.** „Glück auf, Graumännchen! (Gespräch beenden)“ `(Aktion: close)`
-
-### Knoten: `grey_resolution_honest`
-
-> **Das Graumännchen:** „Aufrichtigkeit ehrt dich! Ein Versprechen, das dem Schutz des Lebens diente, darf auch im Namen des Lebens gemeinsam erneuert werden. Mit dieser Haltung kannst du den Bergleuten und dem Berg gleichermaßen in die Augen blicken.“
+> **Das Graumännchen:** „Hier biegt keiner falsch ab. Es geht nur bergauf.“
 
 **Antwort-Optionen (Ich):**
-- **1.** „Ich möchte noch etwas anderes fragen.“ `-> grey_root`
-- **2.** „Glück auf! (Gespräch beenden)“ `(Aktion: close)`
+- **1.** „Weiter“ `-> grey_story`
 
-### Knoten: `grey_resolution_strict`
+### Knoten: `grey_m1_d_re` (Antwort 1d)
 
-> **Das Graumännchen:** „Eine strenge, aber standhafte Entscheidung. Wer ein gegebenes Wort selbst in größter Not nicht bricht, bewahrt den Frieden mit dem Berg – auch wenn die Arbeiter dann nach neuen Wegen außerhalb der alten Stollen suchen müssen.“
+> **Das Graumännchen:** „Dreißig Jahre nicht. Ich habe mitgezählt.“
 
 **Antwort-Optionen (Ich):**
-- **1.** „Lass mich die anderen Möglichkeiten noch einmal abwägen.“ `-> grey_light_choice`
-- **2.** „Glück auf! (Gespräch beenden)“ `(Aktion: close)`
+- **1.** „Weiter“ `-> grey_story`
+
+### Knoten: `grey_story` (Was damals war)
+
+> **Das Graumännchen:** „Da rein geht keiner mehr. Vor dreißig Jahren haben zwei hier nach Silber gegraben. Zu hastig. Die Decke kam runter.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_strap_discovery`
+
+### Knoten: `grey_strap_discovery` (Moment 2 – Der Riemen)
+
+> **Das Graumännchen:** „Einer kam raus. Im Dorf hat er gesagt, der andere ist tot und der Berg verflucht. Seitdem ist der Stollen verboten.“ (Neben dir liegt ein Stiefelriemen im Schnee. Er ist abgerissen und noch ganz neu.)
+
+**Antwort-Optionen (Ich):**
+- **1.** „(Den Riemen aufheben.) Der ist keine dreißig Jahre alt.“ `-> grey_m2_a_re`
+- **2.** „(Den Fuß daraufstellen.) Und wenn sich einer nicht daran hält?“ `-> grey_m2_b_re`
+- **3.** „(Nichts sagen und zuhören.)“ `-> grey_m2_c_re`
+
+### Knoten: `grey_m2_a_re` (Antwort 2a)
+
+> **Das Graumännchen:** „Zeig her. Nein. Ist er nicht. Dann ist wieder einer drin.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_knock_shown`
+
+### Knoten: `grey_m2_b_re` (Antwort 2b)
+
+> **Das Graumännchen:** „Dann hört man ihn. Wenn man will.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_knock_silent`
+
+### Knoten: `grey_m2_c_re` (Antwort 2c)
+
+> **Das Graumännchen:** „Du bist still. Das waren sie unten auch.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_knock_silent`
+
+### Knoten: `grey_knock_shown` (Moment 3 – Das Pochen, Riemen gezeigt)
+
+> **Das Graumännchen:** (Warme Luft kommt aus dem Stollen. Dann drei Schläge. Pause. Drei Schläge.) „Hörst du das? Unten sagen sie, das ist der Berg.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Der Berg zählt nicht bis drei.“ `-> grey_m3_shown_a_re`
+- **2.** „Das glaubst du doch selber nicht.“ `-> grey_m3_shown_b_re`
+- **3.** „Wie lange geht das schon so?“ `-> grey_m3_shown_c_re`
+
+### Knoten: `grey_m3_shown_a_re` (Antwort 3a)
+
+> **Das Graumännchen:** „Nein. Das tut er nicht.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_days_shown`
+
+### Knoten: `grey_m3_shown_b_re` (Antwort 3b)
+
+> **Das Graumännchen:** „Nein. Schon lange nicht mehr.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_days_shown`
+
+### Knoten: `grey_m3_shown_c_re` (Antwort 3c)
+
+> **Das Graumännchen:** „Zwei Nächte. Und es wird langsamer.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_days_shown`
+
+### Knoten: `grey_days_shown` (Sechs Tage, Riemen gezeigt)
+
+> **Das Graumännchen:** „Vor dreißig Jahren hat es genauso geklopft. Sechs Tage lang. Unten haben sie gesagt, das ist der Berg. Dann war es still.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_wood_shown`
+
+### Knoten: `grey_wood_shown` (Das Holz am Eingang, Riemen gezeigt)
+
+> **Das Graumännchen:** „Siehst du das Holz da am Eingang? Mehr hält den Stollen nicht. Und es ist morsch.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_danger_shown`
+
+### Knoten: `grey_danger_shown` (Die Warnung, Riemen gezeigt)
+
+> **Das Graumännchen:** „Drinnen ist es noch schlimmer. Seit dem Einsturz hält da keine Decke mehr. Wer da reingeht, der stirbt. Das ist sicher.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_beam_shown`
+
+### Knoten: `grey_beam_shown` (Moment 4 – Die Rettung, Riemen gezeigt)
+
+> **Das Graumännchen:** „Da drin lebt noch einer. Das wissen wir jetzt beide. Was machst du?“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Ich gehe da jetzt rein, egal was passiert.“ `-> grey_res_shown_a`
+- **2.** „Allein ist das viel zu gefährlich. Ich hole Hilfe aus dem Dorf.“ `-> grey_res_shown_b`
+- **3.** „Da gehe ich nicht rein, das ist lebensgefährlich. Und sonst soll da auch keiner rein.“ `-> grey_res_shown_c`
+- **4.** „Warum ich? Du bist doch hier der Bergmann.“ `-> grey_res_shown_d`
+
+### Knoten: `grey_res_shown_a` (Ausgang 4a, Riemen gezeigt)
+
+> **Das Graumännchen:** „Halt dich links. Rechts ist damals alles runtergekommen.“ (Du folgst dem Klopfen. Nach langer Zeit kommt ihr zu zweit heraus. Er hat Silber in der Tasche und wunde Hände.) „Ich war mir sicher, du stirbst da drin. Damals hat es sechs Tage geklopft, und keiner ist rein.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_shown_a` (Später, nach 4a, Riemen gezeigt)
+
+> **Das Graumännchen:** „Er hat gefragt, wie du heißt. Ich wusste es nicht.“
+
+### Knoten: `grey_res_shown_b` (Ausgang 4b, Riemen gezeigt)
+
+> **Das Graumännchen:** „Die kommen nicht. Damals ist auch keiner gekommen.“ (Du zeigst ihnen den Riemen. Sie kommen sofort, mit Seilen, und ziehen ihn zu zehnt heraus. Das Silber bleibt liegen.) „So viele. Und so schnell.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_shown_b` (Später, nach 4b, Riemen gezeigt)
+
+> **Das Graumännchen:** „Sie haben mir ein Brot dagelassen. Mir.“
+
+### Knoten: `grey_res_shown_c` (Ausgang 4c, Riemen gezeigt)
+
+> **Das Graumännchen:** „Dann ruf ihn wenigstens.“ (Du rufst, und jemand antwortet. Er hat im Dunkeln den Weg verloren. Jetzt kriecht er deiner Stimme nach, bis er draußen ist.) „Mehr hat es nicht gebraucht. Nur einen, der ruft.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_shown_c` (Später, nach 4c, Riemen gezeigt)
+
+> **Das Graumännchen:** „Er ist unten bei seiner Familie. Ohne Silber. Aber unten.“
+
+### Knoten: `grey_res_shown_d` (Ausgang 4d, Riemen gezeigt)
+
+> **Das Graumännchen:** „Das war ich mal. Gut, dann hole ich ihn. Mir passiert da drin nichts mehr.“ (Nach langer Zeit bringt es ihn heraus.)
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_shown_d` (Später, nach 4d, Riemen gezeigt)
+
+> **Das Graumännchen:** „Er lebt. Er hat mich angesehen, als würde er mich kennen.“
+
+### Knoten: `grey_knock_silent` (Moment 3 – Das Pochen, Riemen verschwiegen)
+
+> **Das Graumännchen:** (Warme Luft kommt aus dem Stollen. Dann drei Schläge. Pause. Drei Schläge.) „Hörst du das? Unten sagen sie, das ist der Berg.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Der Berg zählt nicht bis drei.“ `-> grey_m3_silent_a_re`
+- **2.** „Das glaubst du doch selber nicht.“ `-> grey_m3_silent_b_re`
+- **3.** „Wie lange geht das schon so?“ `-> grey_m3_silent_c_re`
+
+### Knoten: `grey_m3_silent_a_re` (Antwort 3a)
+
+> **Das Graumännchen:** „Nein. Das tut er nicht.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_days_silent`
+
+### Knoten: `grey_m3_silent_b_re` (Antwort 3b)
+
+> **Das Graumännchen:** „Nein. Schon lange nicht mehr.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_days_silent`
+
+### Knoten: `grey_m3_silent_c_re` (Antwort 3c)
+
+> **Das Graumännchen:** „Zwei Nächte. Und es wird langsamer.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_days_silent`
+
+### Knoten: `grey_days_silent` (Sechs Tage, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Vor dreißig Jahren hat es genauso geklopft. Sechs Tage lang. Unten haben sie gesagt, das ist der Berg. Dann war es still.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_wood_silent`
+
+### Knoten: `grey_wood_silent` (Das Holz am Eingang, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Siehst du das Holz da am Eingang? Mehr hält den Stollen nicht. Und es ist morsch.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_danger_silent`
+
+### Knoten: `grey_danger_silent` (Die Warnung, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Drinnen ist es noch schlimmer. Seit dem Einsturz hält da keine Decke mehr. Wer da reingeht, der stirbt. Das ist sicher.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_beam_silent`
+
+### Knoten: `grey_beam_silent` (Moment 4 – Die Rettung, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Jetzt hast du es selbst gehört. Und was machst du?“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Ich gehe da jetzt rein, egal was passiert.“ `-> grey_res_silent_a`
+- **2.** „Allein ist das viel zu gefährlich. Ich hole Hilfe aus dem Dorf.“ `-> grey_res_silent_b`
+- **3.** „Da gehe ich nicht rein, das ist lebensgefährlich. Und sonst soll da auch keiner rein.“ `-> grey_res_nogo`
+- **4.** „Warum ich? Du bist doch hier der Bergmann.“ `-> grey_res_silent_d`
+
+### Knoten: `grey_res_silent_a` (Ausgang 4a, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Wozu? Unten sagen sie doch, das ist der Berg.“ (Du folgst dem Klopfen. Nach langer Zeit kommt ihr zu zweit heraus. Ihm fehlt ein Riemen am Stiefel.) „Den Riemen hattest du gesehen. Sag so etwas gleich.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_silent_a` (Später, nach 4a, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Du schon wieder. Was hast du diesmal gesehen?“
+
+### Knoten: `grey_res_silent_b` (Ausgang 4b, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Und was sagst du ihnen?“ (Du sagst nur, dass es klopft. Ein paar kommen mit, mit Lampen und Hacken. Sie holen den Mann heraus. Dann sehen sie das Silber.) „Jetzt wissen alle, wo es liegt.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_silent_b` (Später, nach 4b, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Sie grüßen mich jetzt. Von weitem.“
+
+### Knoten: `grey_res_nogo` (Ausgang 4c, Riemen verschwiegen – Fehltritt)
+
+> **Das Graumännchen:** (Ihr bleibt draußen. Das Klopfen wird langsamer. Dann hört es auf.) „Das war nur der Berg. So sagt man doch.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_dead`
+
+### Knoten: `grey_idle_silent_c` (Später, nach 4c, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Hier gibt es nichts mehr zu hören.“
+
+### Knoten: `grey_res_silent_d` (Ausgang 4d, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Bergmann. So hat mich lange keiner genannt. Dann warten wir eben beide.“ (Ihr wartet. Das Klopfen wird immer langsamer. Da geht es doch hinein und bringt ihn heraus.) „Das war knapp.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_after_alive`
+
+### Knoten: `grey_idle_silent_d` (Später, nach 4d, Riemen verschwiegen)
+
+> **Das Graumännchen:** „Er ist an mir vorbeigelaufen und hat sich nicht umgedreht. Das kenne ich.“
+
+### Knoten: `grey_after_alive` (Moment 5 – Die anderen, der Mann lebt)
+
+> **Das Graumännchen:** „Der hier lebt. Aber morgen kommt der Nächste. Im Dorf haben sie Hunger, und hier liegt Silber. Da hält ein Verbot keinen auf. Es werden noch etliche hier sterben müssen.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_close_alive`
+
+### Knoten: `grey_close_alive` (Moment 5 – Der Eingang, der Mann lebt)
+
+> **Das Graumännchen:** „Ein paar Schläge gegen das Holz, und der Eingang stürzt ein. Dann stirbt hier keiner mehr. Aber an das Silber kommt auch keiner mehr. Was meinst du?“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Schlag es raus.“ `-> grey_res5_alive_a`
+- **2.** „Lass es stehen. Das sollen die im Dorf selber entscheiden.“ `-> grey_res5_alive_b`
+- **3.** „Erst sollen sie die Decke abstützen. Dann können sie graben.“ `-> grey_res5_alive_c`
+
+### Knoten: `grey_res5_alive_a` (Ausgang 5a, der Mann lebt)
+
+> **Das Graumännchen:** (Ein paar Schläge, dann bricht der Eingang zusammen.) „So. Jetzt klopft hier keiner mehr.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Und was wird jetzt aus dir?“ `-> grey_bye_alive_a_re`
+
+### Knoten: `grey_res5_alive_b` (Ausgang 5b, der Mann lebt)
+
+> **Das Graumännchen:** „Dann stehe ich morgen wieder hier.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Und was wird jetzt aus dir?“ `-> grey_bye_alive_b_re`
+
+### Knoten: `grey_res5_alive_c` (Ausgang 5c, der Mann lebt)
+
+> **Das Graumännchen:** „Das dauert bis zum Frühjahr. So lange haben sie Hunger.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Und was wird jetzt aus dir?“ `-> grey_bye_alive_c_re`
+
+### Knoten: `grey_after_dead` (Moment 5 – Die anderen, der Mann ist tot)
+
+> **Das Graumännchen:** „Morgen kommt der Nächste. Im Dorf haben sie Hunger, und hier liegt Silber. Da hält ein Verbot keinen auf. Es werden noch etliche hier sterben müssen.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Weiter“ `-> grey_close_dead`
+
+### Knoten: `grey_close_dead` (Moment 5 – Der Eingang, der Mann ist tot)
+
+> **Das Graumännchen:** „Ein paar Schläge gegen das Holz, und der Eingang stürzt ein. Dann stirbt hier keiner mehr. Aber an das Silber kommt auch keiner mehr. Was meinst du?“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Schlag es raus.“ `-> grey_res5_dead_a`
+- **2.** „Lass es stehen. Das sollen die im Dorf selber entscheiden.“ `-> grey_res5_dead_b`
+- **3.** „Erst sollen sie die Decke abstützen. Dann können sie graben.“ `-> grey_res5_dead_c`
+
+### Knoten: `grey_res5_dead_a` (Ausgang 5a, der Mann ist tot)
+
+> **Das Graumännchen:** (Ein paar Schläge, dann bricht der Eingang zusammen.) „Dann liegen da jetzt zwei.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Ich hätte reingehen müssen.“ `-> grey_bye_dead_a_re`
+- **2.** „Es war zu gefährlich. Das hast du selbst gesagt.“ `-> grey_bye_dead_b_re`
+
+### Knoten: `grey_res5_dead_b` (Ausgang 5b, der Mann ist tot)
+
+> **Das Graumännchen:** „Dann stehe ich morgen wieder hier.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Ich hätte reingehen müssen.“ `-> grey_bye_dead_a_re`
+- **2.** „Es war zu gefährlich. Das hast du selbst gesagt.“ `-> grey_bye_dead_b_re`
+
+### Knoten: `grey_res5_dead_c` (Ausgang 5c, der Mann ist tot)
+
+> **Das Graumännchen:** „Das dauert bis zum Frühjahr. So lange haben sie Hunger.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Ich hätte reingehen müssen.“ `-> grey_bye_dead_a_re`
+- **2.** „Es war zu gefährlich. Das hast du selbst gesagt.“ `-> grey_bye_dead_b_re`
+
+### Knoten: `grey_bye_alive_a_re` (Abschied nach 5a, der Mann lebt)
+
+> **Das Graumännchen:** „Dreißig Jahre habe ich hier aufgepasst. Jetzt gibt es nichts mehr, worauf ich aufpassen muss.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Wie heißt du eigentlich?“ `-> grey_end_alive`
+
+### Knoten: `grey_bye_alive_b_re` (Abschied nach 5b, der Mann lebt)
+
+> **Das Graumännchen:** „Ich passe auf. Wie immer. Aber heute ist einer rausgekommen.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Wie heißt du eigentlich?“ `-> grey_end_alive`
+
+### Knoten: `grey_bye_alive_c_re` (Abschied nach 5c, der Mann lebt)
+
+> **Das Graumännchen:** „Ich zeige ihnen, wo sie das Holz hinstellen müssen. Das weiß keiner so gut wie ich.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Wie heißt du eigentlich?“ `-> grey_end_alive`
+
+### Knoten: `grey_end_alive` (Ende, der Mann lebt)
+
+> **Das Graumännchen:** „Veit. Das hat mich dreißig Jahre keiner gefragt.“ (Du gehst den Weg hinunter. Als du dich noch einmal umdrehst, steht es immer noch da und schaut dir nach.)
+
+### Knoten: `grey_bye_dead_a_re` (Abschied a, der Mann ist tot)
+
+> **Das Graumännchen:** „Ja. Aber das hat wenigstens mal einer gesagt.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Wie hat er geheißen?“ `-> grey_end_dead`
+
+### Knoten: `grey_bye_dead_b_re` (Abschied b, der Mann ist tot)
+
+> **Das Graumännchen:** „Ja. Das habe ich gesagt. Es stimmt ja auch.“
+
+**Antwort-Optionen (Ich):**
+- **1.** „Wie hat er geheißen?“ `-> grey_end_dead`
+
+### Knoten: `grey_end_dead` (Ende, der Mann ist tot)
+
+> **Das Graumännchen:** „Das weiß ich nicht. Frag unten im Dorf. Einer muss es ihnen sagen.“ (Du hebst den Riemen auf und steckst ihn ein. Unten wird ihn jemand erkennen.)
+
+### Knoten: `grey_back_closed` (Erstes Wiedersehen, Eingang eingerissen)
+
+> **Das Graumännchen:** „Es waren schon welche mit Hacken hier. Sie sind wieder umgekehrt. Hungrig, aber alle.“
+
+### Knoten: `grey_back_open` (Erstes Wiedersehen, Eingang offen)
+
+> **Das Graumännchen:** „Es waren schon wieder zwei hier. Ich zähle, wie viele reingehen. Und wie viele rauskommen.“
+
+### Knoten: `grey_back_supported` (Erstes Wiedersehen, Decke wird abgestützt)
+
+> **Das Graumännchen:** „Sie bringen Holz herauf. Keiner geht rein, bevor die Decke hält.“
+
+### Knoten: `grey_idle` (Nach Abschluss, älterer Spielstand)
+
+> **Das Graumännchen:** „Der Berg hat dein Wort gehört. Mehr sage ich dazu nicht.“
 
 ---
 
@@ -790,30 +1192,32 @@ Die technische Quelle im Code liegt unter [`src/game/data/npcDialogues.ts`](../s
 ## Pilzling Morchel
 **Rolle / Ort:** Hüter der Felssporen auf Weg 1
 
-### Knoten: `mushroom_1_root`
+*Quelle: [[Canvas/Morchel.canvas]]*
 
-> **Pilzling Morchel:** „*Huhu!* Ein Wanderer tief in den Felsen des Silberstollen-Pfades! Ich bin Morchel. Du hast den gewaltigen Felsbrocken hinter dir gelassen – beachtlich! Nur noch wenige Schritte den Berg hinauf, und du erreichst die alte Silbermine!“
+### Knoten: `mushroom_1_root` (Weg 1 – Vor der Mine)
 
-**Antwort-Optionen (Ich):**
-- **1.** „Wer wartet denn dort oben am Stollen?“ `-> mushroom_1_graumaennchen`
-- **2.** „Erzähl mir mehr über das Geheimnis dieses Bergpfades!“ `-> mushroom_1_smaragd`
-- **3.** „Danke für den Rat, kleiner Morchel! (Gespräch beenden)“ `(Aktion: close)`
-
-### Knoten: `mushroom_1_smaragd`
-
-> **Pilzling Morchel:** „Der grüne Smaragd an der Waldkreuzung schützt diesen Pfad mit uralter Erdmagie. Doch hüte dich: Hoch oben am Bergmassiv gelten die alten Gesetze des Berges. Wer gierig nach Silber schürft, verliert oft mehr als nur sein Licht!“
+> **Pilzling Morchel:** „Pst! Nicht so laut auftreten! Hörst du das? Vorgestern Nacht ist einer mit schweren Stiefeln hier vorbeigeschlichen. Seitdem pocht es da oben im alten Silberstollen!“
 
 **Antwort-Optionen (Ich):**
-- **1.** „Was hat das Graumännchen mit dem Licht zu tun?“ `-> mushroom_1_graumaennchen`
-- **2.** „Ich steige vorsichtig weiter hinauf. (Gespräch beenden)“ `(Aktion: close)`
+- **1.** „Wer würde nachts heimlich hinauf zum Stollen schleichen?“ `-> mushroom_1_steps`
+- **2.** „Was hat es mit diesem Pochen im Berg auf sich?“ `-> mushroom_1_knocking`
+- **3.** „Geht es den Bergleuten unten im Tal so schlecht?“ `-> mushroom_1_village`
 
-### Knoten: `mushroom_1_graumaennchen`
+### Knoten: `mushroom_1_steps`
 
-> **Pilzling Morchel:** „Dort oben hütet das uralte Graumännchen den Mineneingang! Eine neue Silberader könnte die Zeche und die Bergleute retten – doch er fordert Respekt vor dem finsteren Schacht. Sei bedacht und höflich, wenn du mit ihm sprichst!“
+> **Pilzling Morchel:** „Einer aus dem Dorf, ganz sicher! Unten ist die obere Zeche taub geschlagen – wenn kein frisches Silber kommt, hungern die Familien. Aber im tiefen Nordstollen ist seit dem Einsturz vor dreißig Jahren alles verboten: kein Eisen, kein Licht, kein Schritt!“
 
-**Antwort-Optionen (Ich):**
-- **1.** „Erzähl mir noch etwas über den Bergpfad.“ `-> mushroom_1_smaragd`
-- **2.** „Danke für deine Weisheit, Morchel! (Gespräch beenden)“ `(Aktion: close)`
+### Knoten: `mushroom_1_knocking`
+
+> **Pilzling Morchel:** „Unten sagen sie, das ist der Berg. Das haben sie vor dreißig Jahren auch gesagt. Zwei sind damals rein, einer kam raus. Und seitdem steht das Graumännchen da oben. Vorher hat es keiner gesehen.“
+
+### Knoten: `mushroom_1_village`
+
+> **Pilzling Morchel:** „Die Zeche steht vor dem Aus! Alle wissen, dass im gesperrten Nordstollen eine reiche Silberader liegt – aber da darf seit dem Einsturz keiner mehr rein. Oben am Stolleneingang wartet das Graumännchen. Pass auf, was du dort sagst!“
+
+### Knoten: `mushroom_1_idle` (Nach dem Hinweis)
+
+> **Pilzling Morchel:** „Geh vorsichtig hinauf zum Mundloch! Das Graumännchen riecht sofort, wenn jemand etwas verbirgt.“
 
 ---
 

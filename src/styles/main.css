@@ -571,6 +571,7 @@ body,
   color: #f4f1ea;
   margin: 0 0 0.72rem 0;
   font-weight: 500;
+  white-space: pre-line;
   text-shadow:
     0 1px 3px rgba(0, 0, 0, 0.98),
     0 2px 8px rgba(0, 0, 0, 0.88);
